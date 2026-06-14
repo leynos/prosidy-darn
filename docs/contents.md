@@ -37,7 +37,8 @@
 - [ADR 0003: Profile rule expression policy](adrs/adr-0003-profile-rule-expression-policy.md)
   - Review the proposed profile rule expression policy.
 - [ADR 0004: Import boundary fitness check](adrs/adr-0004-import-boundary-fitness-check.md)
-  - Review the proposed import-boundary fitness check.
+  - Preserve the accepted import-boundary fitness check and its integration
+    addendum.
 - [ADR 0006: Test matrix phase scope](adrs/adr-0006-test-matrix-phase-scope.md)
   - Preserve the accepted phased test matrix decision.
 - [ADR 0007: CLI observability scope](adrs/adr-0007-cli-observability-scope.md)
@@ -55,5 +56,6 @@
 - [Execution plans](execplans/) - Follow task-specific implementation plans:
   - [1.0.1 baseline developer docs and initial ADR files](execplans/1-0-1-baseline-developer-docs-and-initial-adr-files.md)
   - [1.1.1 Markdown parser boundary ADR](execplans/1-1-1-markdown-parser-boundary-adr.md)
+  - [1.1.3 Record import-boundary enforcement decision](execplans/1-1-3-record-import-boundary-enforcement-decision.md)
   - [Resolve Prosidy Darn Logisphere design-stage review](execplans/resolve-prosidy-darn-logisphere-design-stage-review.md)
   - [1.2.4 Update maturin and PyO3 validation](execplans/test-maturin-pyo3-test-upgrade.md)
