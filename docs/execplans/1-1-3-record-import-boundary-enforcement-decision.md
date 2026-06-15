@@ -166,8 +166,7 @@ decision. They are recorded so the implementer need not re-research them.
   PyPI package supporting current CPython, including the project's Python 3.14
   target. Its `forbidden` contract with `include_external_packages = True`
   expresses the exact requirement
-  (`source_modules = [prosidy_darn.domain, prosidy_darn.application,
-  prosidy_darn.ports]`;
+  (`source_modules = [prosidy_darn.domain, prosidy_darn.application, prosidy_darn.ports]`;
   `forbidden_modules` listing adapters plus `cyclopts`, `rich`, and the parser
   and renderer packages), and its `layers` contract maps onto the
   domain/application/adapters layering. Its companion `grimp` builds the import
@@ -241,14 +240,13 @@ fixture through the new pytest test. Wiring the gate against the real
 Do not run hecate in-process. hecate is not a project dependency; it is an
 isolated CLI tool whose own Cyclopts dependency must stay out of the project
 virtual environment and test process. The demonstration test must shell out to
-hecate as a subprocess through:
+hecate as a subprocess through this shape:
 
-```console
-uv tool run --python 3.14 \
-  --from 'git+https://github.com/leynos/hecate.git@<sha>' hecate ...
+```bash
+uv tool run --python 3.14 --from 'git+https://github.com/leynos/hecate.git@<sha>' hecate ...
 ```
 
-and must never execute `import hecate`. Invoking `uv tool run --python 3.14`
+It must never execute `import hecate`. Invoking `uv tool run --python 3.14`
 also pins the tool to the project's Python 3.14 target regardless of the
 interpreter that runs `pytest`.
 
@@ -424,31 +422,41 @@ criterion.
   and the architecture-fitness-function prior art.
 - [x] (2026-06-09) Ran a six-member Logisphere community-of-experts panel to
   stress-test and revise the decision before drafting.
-- [x] (2026-06-09) Drafted this pre-implementation ExecPlan.
-- [x] (2026-06-14) Received the implementation request through issue #16, which
-  refines this plan's test-implementation milestones.
-- [x] (2026-06-14) Renamed the branch to
-  `issue-16-import-boundary-fitness-tests` per issue #16 (in place of the
-  plan's original `1-1-3-...` name) and resolved the hecate head SHA
+- [x] (2026-06-15) Received explicit user approval to implement the plan.
+- [ ] Rename the branch to
+  `1-1-3-record-import-boundary-enforcement-decision` and track the matching
+  remote.
+- [x] (2026-06-15) Resolved the current hecate HEAD pin as
   `46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12`.
-- [x] (2026-06-14) Added the failing documentation-contract tests for ADR-0004
-  acceptance and confirmed they fail for the expected reason.
-- [x] (2026-06-14) Added the fixture demonstration test
+- [x] (2026-06-15) Added the documentation-contract tests for ADR-0004
+  acceptance.
+- [x] (2026-06-15) Added the fixture demonstration test
   (`tests/test_import_boundary_fitness.py`) and the clean and dirty fixture
-  trees, and verified hecate exits 0 on the clean tree and 1 on the dirty tree.
-- [x] (2026-06-14) Added the `HECATE_REF`, `HECATE_SPEC`, and `HECATE` Makefile
+  trees.
+- [x] (2026-06-15) Added the `HECATE_REF`, `HECATE_SPEC`, and `HECATE` Makefile
   variables, exported `HECATE_REF` to the `test` target, and pinned the full
   hecate commit SHA.
-- [x] (2026-06-14) Finalized ADR-0004 (status, options table, decision,
+- [x] (2026-06-15) Ran the focused hecate fixture test with `HECATE_REF`
+  set to `46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12`; the clean and dirty
+  fixture tests both passed.
+- [x] (2026-06-15) Captured one-shot dirty-fixture evidence: hecate reported
+  the forbidden `fixture_domain.adapter_breach -> fixture_adapters.runtime` and
+  `fixture_domain.external_breach -> pretend_framework` edges and exited 1.
+- [x] (2026-06-15) Finalized ADR-0004 (status, options table, decision,
   production config, limitations, fallback).
-- [x] (2026-06-14) Aligned `docs/prosidy-darn-technical-design.md` section 18,
+- [x] (2026-06-15) Aligned `docs/prosidy-darn-technical-design.md` section 18,
   the developers' guide, and `docs/contents.md`.
-- [x] (2026-06-14) Confirmed `.github/workflows/ci.yml` and
+- [x] (2026-06-15) Confirmed `.github/workflows/ci.yml` and
   `.github/workflows/release.yml` already pin `python-version: '3.14'`, so no
   Python-pin correction was required.
-- [x] (2026-06-14) Marked roadmap item 1.1.3 done.
-- [ ] Run the local gates sequentially and capture logs under `/tmp`.
-- [ ] Run `coderabbit review --agent` and clear in-scope concerns.
+- [x] (2026-06-15) Marked roadmap item 1.1.3 done.
+- [x] (2026-06-15) Ran the local gates sequentially with `/tmp` logs:
+  `make fmt`, `make check-fmt`, `make markdownlint`, `make nixie`,
+  `make typecheck`, `make lint`, and `make test` all passed.
+- [x] (2026-06-15) Ran `coderabbit review --agent` after focused tests; the
+  second attempt exited 0 and emitted no findings.
+- [x] (2026-06-15) Ran final `coderabbit review --agent`; it completed with
+  `findings: 0`.
 - [ ] Commit with a file-based message, push, and open the draft pull request.
 
 ## Surprises & discoveries
@@ -502,6 +510,26 @@ criterion.
   Evidence: a one-shot run against the dirty fixture. Impact: the test asserts
   on the module-dotted `importer` and `imported` fields and never on
   `source_path`, keeping assertions stable across machines.
+- Observation: the local branch
+  `1-1-3-record-import-boundary-enforcement-decision` already exists at
+  `89b2d896d7028d54f55bc72bef2199a0e762c676` and tracks a gone remote branch.
+  Evidence: `git branch -m` failed with "a branch named … already exists" and
+  `git branch -vv` showed the stale branch. Impact: implementation continues on
+  `feat/boundary-import-guard` unless the stale branch is cleaned up or a
+  GitHub branch rename is needed later.
+- Observation: a prior `issue-16-import-boundary-fitness-tests` branch contains
+  an older implementation of this task, but it is based before the current
+  Maturin/PyO3 work. Evidence:
+  `git diff --stat HEAD..issue-16-import-boundary-fitness-tests` showed
+  unrelated deletions and rewrites in Rust, workflow, README, runtime, and
+  test-helper files. Impact: only scoped commits and ideas are reused; the old
+  branch is not merged wholesale.
+- Observation: the first CodeRabbit milestone attempt connected and reached
+  "preparing_sandbox" but produced no findings, rate-limit response, or further
+  progress for over four minutes. Evidence: `/tmp/coderabbit-fixture-...out`
+  contains only setup status lines. Impact: the stalled local process was
+  terminated and CodeRabbit will be retried after the next complete milestone
+  and during final validation.
 
 ## Decision log
 
@@ -562,12 +590,12 @@ criterion.
 
 ## Outcomes & retrospective
 
-To be completed at implementation. The plan is accepted as delivered when
-ADR-0004 is accepted naming hecate primary and import-linter fallback, the
-fixture demonstration proves exit 1 on a violation and exit 0 on a clean tree,
-the contract tests lock the policy, roadmap item 1.1.3 is marked done, all
-local gates pass, CodeRabbit reports no unresolved in-scope concerns, and the
-draft pull request is open.
+Implemented on 2026-06-15. ADR-0004 is accepted, names hecate as the primary v1
+import-boundary fitness function, and names import-linter as the fallback
+behind the stable `check-imports` seam. The fixture demonstration proves hecate
+exits 0 on the clean tree and 1 on the dirty tree, the documentation-contract
+tests lock the policy, and roadmap item 1.1.3 is marked done. Local gates
+passed sequentially, and final CodeRabbit review completed with `findings: 0`.
 
 ## Context and orientation
 
@@ -675,14 +703,13 @@ names so the config exercises the same rule classes the production config will:
   external prefix classified into an infrastructure group (a forbidden external
   edge); so hecate must exit 1 and name both offending edges in its JSON output.
 
-The test invokes hecate as a subprocess via:
+The test invokes hecate as a subprocess via this command shape:
 
-```console
-uv tool run --python 3.14 --from '<HECATE_SPEC>' \
-  hecate check --config <fixture config> --format json
+```bash
+uv tool run --python 3.14 --from '<HECATE_SPEC>' hecate check --config <fixture config> --format json
 ```
 
-reading the pinned reference from the `HECATE_REF` environment variable
+It reads the pinned reference from the `HECATE_REF` environment variable
 exported by `make test`. It asserts exit 0 and an empty violation list on the
 clean tree, and exit 1 with the specific offending module-dotted edges on the
 dirty tree. It treats exit 2 (configuration or input error) as a harness
@@ -1006,12 +1033,23 @@ The Makefile tool reference to add (pin the full SHA resolved at implementation
 time):
 
 ```make
-# Resolve the pin at implementation time:
+# Resolved with:
 #   git ls-remote https://github.com/leynos/hecate.git HEAD
-HECATE_REF ?= <full-40-char-hecate-commit-sha>
+HECATE_REF ?= 46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12
 # hecate is git-ref-only: the PyPI name "hecate" is an unrelated project.
 HECATE_SPEC = git+https://github.com/leynos/hecate.git@$(HECATE_REF)
 HECATE = $(UV_ENV) uv tool run --python 3.14 --from '$(HECATE_SPEC)' hecate
+```
+
+Implementation resolved `HECATE_REF` to
+`46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12`.
+
+One-shot dirty-fixture evidence captured on 2026-06-15:
+
+```plaintext
+fixture_pkg.fixture_domain.adapter_breach -> fixture_pkg.fixture_adapters.runtime
+fixture_pkg.fixture_domain.external_breach -> pretend_framework
+exit=1
 ```
 
 Firecrawl research evidence:
@@ -1051,8 +1089,7 @@ The checker contract that later tasks rely on is:
 
 The fallback contract, if hecate must be replaced, is import-linter 2.11 behind
 the same `make check-imports` seam: a `forbidden` contract with
-`source_modules = ["prosidy_darn.domain", "prosidy_darn.application",
-"prosidy_darn.ports"]`,
+`source_modules = ["prosidy_darn.domain", "prosidy_darn.application", "prosidy_darn.ports"]`,
 `forbidden_modules` listing the adapter packages plus `cyclopts`, `rich`, and
 the parser and renderer packages, and `include_external_packages = True`.
 
@@ -1073,16 +1110,3 @@ tier rather than the CI interpreter version; recorded that
 Python 3.13; and folded correcting both pins to 3.14 into the task scope,
 progress, tolerances, validation, and Milestone 6a. This does not change the
 import-boundary decision or the demonstration design.
-
-## Addendum — 2026-11-12: Canonical ADR references
-
-This draft plan uses canonical four-digit ADR paths and identifiers. The
-mapping below records the historical references formerly used in the plan.
-
-| Historical reference                                                | Canonical reference                                                        |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `docs/adr-001-markdown-parser-boundary.md` (`ADR-001`)              | `docs/adrs/adr-0001-markdown-parser-boundary.md` (`ADR-0001`)              |
-| `docs/adr-002-tokenizer-and-semantic-scoring-policy.md` (`ADR-002`) | `docs/adrs/adr-0002-tokenizer-and-semantic-scoring-policy.md` (`ADR-0002`) |
-| `docs/adr-004-import-boundary-fitness-check.md` (`ADR-004`)         | `docs/adrs/adr-0004-import-boundary-fitness-check.md` (`ADR-0004`)         |
-| `docs/adr-006-test-matrix-phase-scope.md` (`ADR-006`)               | `docs/adrs/adr-0006-test-matrix-phase-scope.md` (`ADR-0006`)               |
-| `docs/adr-008-two-tier-linting-architecture.md` (`ADR-008`)         | `docs/adrs/adr-0008-two-tier-linting-architecture.md` (`ADR-0008`)         |
