@@ -297,8 +297,8 @@ changes outside these paths:
 - `tests/test_developer_docs.py`
 - `tests/test_import_boundary_fitness.py` (new)
 - `tests/fixtures/import_boundary/**` (new fixture trees and config)
-- `.github/workflows/ci.yml` and `.github/workflows/release.yml` (correct the
-  erroneous `python-version: '3.13'` pins to `3.14`)
+- `.github/workflows/ci.yml` and `.github/workflows/release.yml` (verify the
+  `python-version: '3.14'` pins remain aligned with the project target)
 
 Stop and ask for direction if more than 400 net lines of documentation, or more
 than 200 net lines of test, fixture, and Makefile code combined, are needed.
@@ -345,11 +345,10 @@ install an unrelated package. Severity: medium. Likelihood: medium. Mitigation:
 warn prominently in the ADR, the Makefile comment, and the developers' guide
 that hecate is git-ref-only and must never be referenced by bare name.
 
-Risk: Erroneous CI Python pin. The project targets Python >=3.14, but
-`.github/workflows/ci.yml` and `.github/workflows/release.yml` pin `3.13`,
-which is a defect: CI does not exercise the supported interpreter. Severity:
-medium. Likelihood: high (already present). Mitigation: correct both workflows
-to `3.14` as part of this task. Independently, hecate runs only as an isolated
+Risk: CI Python pin drift. The project targets Python >=3.14, so the CI and
+release workflows must exercise Python 3.14. Severity: medium. Likelihood:
+medium. Mitigation: verify both workflows pin `python-version: '3.14'` as part
+of this task. Independently, hecate runs only as an isolated
 `uv tool run --python 3.14` subprocess (never imported), so it is unaffected by
 the interpreter that runs `pytest`, and the Pylint tier's managed PyPy
 (ADR-0008) remains a deliberate, separate exception.
@@ -474,6 +473,16 @@ criterion.
   unset; both hecate fixture tests executed and the full suite passed.
 - [x] (2026-06-16) Ran `coderabbit review --agent` for the CI hecate fixture
   fix; it completed with `findings: 0`.
+- [x] (2026-06-16) Verified current inline review findings and fixed only the
+  still-valid issues: ADR-0004 core-versus-auxiliary group wording, developer
+  guide fallback wording, execplan link/spelling/milestone consistency, roadmap
+  PR-number stability, and `HECATE_REF` environment override validation.
+- [x] (2026-06-16) Revalidated the inline-finding fixes with focused hecate
+  tests, the CI-equivalent slipcover pytest command, `make check-fmt`,
+  `make markdownlint`, `make nixie`, `make lint`, `make typecheck`, and
+  `make test`.
+- [x] (2026-06-16) Ran `coderabbit review --agent` after the inline-finding
+  fixes; it completed with `findings: 0`.
 
 ## Surprises & discoveries
 
@@ -486,14 +495,11 @@ criterion.
   Evidence: `https://pypi.org/pypi/hecate/json` returns David MacIver's ncurses
   CLI tester. Impact: hecate must be referenced only by pinned git URL;
   bare-name installs are a foot-gun the ADR must warn against.
-- Observation: the project targets Python >=3.14, but
-  `.github/workflows/ci.yml` (line 21) and `.github/workflows/release.yml` (line
-  27) erroneously pin `python-version: '3.13'`. Evidence: `pyproject.toml`
-  `requires-python = ">=3.14"` versus the two workflow pins. Impact: both
-  workflows must be corrected to `3.14` so CI exercises the supported
-  interpreter; this is folded into the task. (The `pyproject.toml` comment
-  about managed PyPy is the deliberate ADR-0008 Pylint-tier exception, not an
-  error.)
+- Observation: by implementation time both `.github/workflows/ci.yml` and
+  `.github/workflows/release.yml` pinned `python-version: '3.14'`. Evidence:
+  the two workflow files. Impact: Milestone 6a became a verification step
+  rather than a workflow-editing step. (The `pyproject.toml` comment about
+  managed PyPy is the deliberate ADR-0008 Pylint-tier exception, not an error.)
 - Observation: hecate requires Python >=3.14 and imports Cyclopts. Evidence:
   hecate's `pyproject.toml`. Impact: hecate must run out-of-process as an
   isolated `uv tool run --python 3.14` subprocess and must not be folded into
@@ -579,12 +585,12 @@ criterion.
   established `pylint-pypy-shim` pattern keeps such tools isolated.
   Date/Author: 2026-06-09 / Claude (planning).
 - Decision: Run hecate only as an isolated `uv tool run --python 3.14`
-  subprocess, and correct the two CI workflows that erroneously pin Python 3.13
-  to 3.14. Rationale: the project targets Python >=3.14, so the 3.13 CI pins
-  are defects; hecate is not a project dependency and imports Cyclopts, so it
-  must run isolated to keep Cyclopts out of the project environment. The Pylint
-  tier's managed PyPy (ADR-0008) is a separate, deliberate exception.
-  Date/Author: 2026-06-09 / Claude (planning).
+  subprocess, and verify the CI workflows pin Python 3.14. Rationale: the
+  project targets Python >=3.14; hecate is not a project dependency and imports
+  Cyclopts, so it must run isolated to keep Cyclopts out of the project
+  environment. The Pylint tier's managed PyPy (ADR-0008) is a separate,
+  deliberate exception. Date/Author: 2026-06-09 / Claude (planning; updated
+  2026-06-16 during implementation).
 - Decision: Model five groups (`domain`, `ports`, `application`, `adapters`,
   `config`) with explicit `allowed` lists, and place external prefixes in the
   `allowed` lists of `config` and the relevant adapter groups, absent from
@@ -787,13 +793,11 @@ that must not be folded into `make lint`. Add the 1.1.3 execplan entry to
 `docs/contents.md`. Touch `docs/users-guide.md` only if a user-visible
 statement needs correcting.
 
-Milestone 6a corrects the erroneous CI Python pins. The project targets Python
->=3.14, but `.github/workflows/ci.yml` (line 21) and
-`.github/workflows/release.yml` (line 27) pin `python-version: '3.13'`. Change
-both to `'3.14'` so CI and release workflows exercise the supported
-interpreter. This is an unambiguous correctness fix surfaced during review;
-keep it to the two one-line pin changes and do not otherwise alter the
-workflows.
+Milestone 6a verifies the CI Python pins. The project targets Python >=3.14,
+and by implementation time `.github/workflows/ci.yml` and
+`.github/workflows/release.yml` already pinned `python-version: '3.14'`.
+Confirm both workflows still exercise the supported interpreter and do not
+otherwise alter the workflows.
 
 Milestone 7 updates task tracking. Mark item 1.1.3 in `docs/roadmap.md` done
 only after ADR-0004 is accepted, the fixture demonstration passes, and the
@@ -1135,8 +1139,8 @@ Implementation must not start until the user explicitly approves the plan.
 Revised on 2026-06-09 after review feedback that the project targets Python
 >=3.14 and any reference to an earlier interpreter is an error. Reframed the
 out-of-process hecate rationale around tool isolation and the ADR-0008 PyPy
-tier rather than the CI interpreter version; recorded that
-`.github/workflows/ci.yml` and `.github/workflows/release.yml` erroneously pin
-Python 3.13; and folded correcting both pins to 3.14 into the task scope,
-progress, tolerances, validation, and Milestone 6a. This does not change the
-import-boundary decision or the demonstration design.
+tier rather than the CI interpreter version. Later implementation verified that
+`.github/workflows/ci.yml` and `.github/workflows/release.yml` already pin
+Python 3.14, so Milestone 6a is a verification step rather than a workflow
+edit. This does not change the import-boundary decision or the demonstration
+design.

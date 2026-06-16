@@ -269,7 +269,9 @@ Markdown parser package, renderer infrastructure, or delivery code. The
 decision is recorded in
 [ADR 0004: Import boundary fitness check](adrs/adr-0004-import-boundary-fitness-check.md).
 
-The selected checker is `leynos/hecate`, controlled by these Makefile variables:
+The selected checker is `leynos/hecate`, controlled by these Makefile
+variables. The stable `check-imports` seam may swap in `import-linter` if the
+pinned hecate invocation is unavailable or needs replacement.
 
 - `HECATE_REF`: the pinned full 40-character commit of the `leynos/hecate`
   repository. Update it deliberately by resolving a new head with
