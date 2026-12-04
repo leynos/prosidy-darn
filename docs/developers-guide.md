@@ -36,16 +36,16 @@ rustup toolchain install nightly-2026-11-13 \
 
 Dependabot's `rust-toolchain` entry proposes each new nightly as a pull
 request. The crate is `publish = false`, so it declares no MSRV, and Cranelift
-stays off because it gains nothing on a crate this small. The
-`cargo +1.95.0 install merman-cli` step in CI is a separate, explicit tool
-toolchain and is unaffected. Keep the maturin version synchronized across
-`pyproject.toml`, `.github/workflows/build-wheels.yml`,
-`.github/workflows/release.yml`, and `.github/actions/build-wheels/action.yml`;
-`tests/test_maturin_build.py` checks that contract. Keep the PyO3 version in
-`rust/prosidy-darn-rs/Cargo.toml` aligned with `rust/Cargo.lock`; the same test
-module checks that lockfile contract and builds a native wheel when the local
-toolchain supports it. When bumping maturin or PyO3, regenerate the wheel
-metadata snapshot with:
+stays off because it gains nothing on a crate this small. CI installs Nixie and
+Merman with the shared `install-nixie` action, which downloads prebuilt,
+verified Merman release assets, so no Rust toolchain is needed for them. Keep
+the maturin version synchronized across `pyproject.toml`,
+`.github/workflows/build-wheels.yml`, `.github/workflows/release.yml`, and
+`.github/actions/build-wheels/action.yml`; `tests/test_maturin_build.py` checks
+that contract. Keep the PyO3 version in `rust/prosidy-darn-rs/Cargo.toml`
+aligned with `rust/Cargo.lock`; the same test module checks that lockfile
+contract and builds a native wheel when the local toolchain supports it. When
+bumping maturin or PyO3, regenerate the wheel metadata snapshot with:
 
 ```bash
 uv run pytest tests/test_maturin_build.py::test_maturin_wheel_build_summary \
