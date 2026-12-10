@@ -274,9 +274,9 @@ def test_import_boundary_adr_defines_hecate_decision() -> None:
         "Markdown parser",
         "delivery code",
         # Exit-code contract.
-        "exits 0",
-        "finds violations",
-        "configuration or input error",
+        "exits 0 when the check passes",
+        "1 when it finds violations",
+        "2 on a configuration or input error",
     )
 
     missing_fragments = [

@@ -92,10 +92,11 @@ PR #20 and PR #21 are historical delivery records. PR #21 is closed with a
 superseded-by-#216 comment. `PR #216` is the only current review vehicle.
 
 `EP-M6` is the only further implementation authorized by this revision. It is
-limited to the fixture diagnostic-comment correction, helper unit tests in the
-existing test module, and this ExecPlan. Production wiring, fixture-policy
-hardening beyond the stated unit witnesses, fallback activation, and dependency
-updates all need separate approval.
+limited to the fixture diagnostic-comment and documentation corrections, helper
+unit tests in the existing test module, the developer-docs contract test, the
+task-owned roadmap accuracy qualification, and this ExecPlan. Production
+wiring, fixture-policy hardening beyond the stated unit witnesses, fallback
+activation, and dependency updates all need separate approval.
 
 ## Constraints
 
@@ -176,11 +177,12 @@ hiding additional implementation.
 
 `EP-M6` supersedes the closure-commit zero-scope rule for the fixture
 `ty: ignore` comment, the dirty-fixture `model.py` docstring, helper unit tests
-in `tests/test_import_boundary_fitness.py`, the probe docstring, and a
-task-owned accuracy qualification in the roadmap 1.1.3 entry. The roadmap and
-fixture changes are limited to the claims this task introduced. Outside this
-ExecPlan, no other tracked file may change, and no production or configuration
-line may change.
+in `tests/test_import_boundary_fitness.py`, the probe docstring, the
+developer-docs contract test in `tests/test_developer_docs.py`, and a
+task-owned accuracy qualification in the roadmap 1.1.3 entry. The roadmap,
+fixture, and contract-test changes are limited to claims and contracts this
+task introduced. Outside this ExecPlan, no other tracked file may change, and
+no production or configuration line may change.
 
 ## Risks
 
@@ -324,6 +326,10 @@ line may change.
   wheel-build queue timeout (50 passed, 1 timed out); the same test passed
   locally on the prior code head and on hosted CI, and the final head's hosted
   CI re-runs the full suite.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-05` found no further
+  checker implementation defect and required the exit-code documentation
+  contract to bind codes 0, 1, and 2 to their meanings, and the active `EP-M6`
+  scope to name the developer-docs contract test. Both are repaired.
 - [ ] (2026-12-10) Publish the corrected head, re-request the ExecPlan
   assessment, mark ready, and squash-merge.
 
@@ -439,7 +445,10 @@ line may change.
   commitment fragments instead of full sentences; and the bare `ty: ignore` is
   retained because no named rule is accepted by both the CI-latest and locally
   installed `ty` versions, while the suppression remains line-scoped and ty's
-  blanket-ignore rule is not enabled in this repository. Date: 2026-12-10.
+  blanket-ignore rule is not enabled in this repository. The developer-docs
+  contract test is within `EP-M6` because the owner's completion instruction
+  and the assessment findings authorize repairing contracts this task
+  introduced. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -1416,3 +1425,6 @@ instructions.
   then led to the historical publication-block labelling, stable-fragment
   documentation contracts, and the version-compatibility rebuttal for the
   line-scoped `ty` suppression.
+- 2026-12-10: assessment `-05` confirmed no further checker defect and led to
+  binding each documented exit code to its meaning and reconciling the active
+  `EP-M6` scope with the developer-docs contract test.
