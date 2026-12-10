@@ -271,14 +271,13 @@ tracked file may change, and no production or configuration line may change.
   its isolated wheel target waited in the saturated compile-admission pool.
   Pre-warming the exact helper target through `uv run` made the build cache
   reusable, and the retry passed without changing the timeout or any test.
-- [x] (2026-12-10) Established `make lint-rust` coverage for the unchanged Rust
-  tree. The scrutineer's first attempt passed Clippy and was stopped by its own
-  30-minute background limit when Whitaker started. Hosted CI on `51cac4c`
-  completed the `Run Rust lint` step with conclusion `success` before the
-  independent typecheck failure, and `EP-M6` changes no Rust source. A local
-  confirmatory Whitaker run remains queued in the saturated compile-admission
-  pool; its log is preserved, and the final head's hosted CI re-runs the same
-  gate as acceptance evidence.
+- [x] (2026-12-10) `make lint-rust` passed locally after an 80-minute
+  compile-admission queue: Clippy was cached clean and Whitaker reported no
+  findings. Hosted CI on `51cac4c` had also completed the `Run Rust lint` step
+  with conclusion `success` on the unchanged Rust tree.
+- [x] (2026-12-10) `cs delta` flagged new code duplication across the three
+  mapping tests. They were consolidated into one parametrized test before
+  publication, and the rechecked delta reports no new issue.
 - [ ] (2026-12-10) Update the PR description, publish, clear hosted CI and the
   pre-merge row, complete the ExecPlan assessment, mark ready, and squash-merge.
 
