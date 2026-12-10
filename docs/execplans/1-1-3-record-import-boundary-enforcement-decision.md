@@ -309,6 +309,21 @@ line may change.
   implementation correctness defect and required only the interface-contract
   wording update for the exit-2 and malformed-output cases. It is fixed, and a
   focused confirmation is requested at the new head.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-04` cleared the whole
+  plan's implementation for the assessed head with no remaining in-scope
+  defect. The PR was marked ready, and the formal review then raised three
+  minor findings: the obsolete publication block is now historical `EP-M5`
+  evidence plus a fast-forward `EP-M6` path; the developer-docs contract uses
+  stable fragments instead of full sentences; and the bare `ty: ignore` is
+  retained with a version-compatibility rebuttal.
+- [x] (2026-12-10) The focused suites for the formal-review fixes pass (23
+  import-boundary and 16 developer-docs tests), together with `make check-fmt`,
+  `make markdownlint`, `make lint`, `make typecheck`, `make nixie`,
+  `make test-workflow-contracts`, `git diff --check`, and the CI-equivalent
+  `ty==1.3.0` check. The full local suite again hit the known 900-second
+  wheel-build queue timeout (50 passed, 1 timed out); the same test passed
+  locally on the prior code head and on hosted CI, and the final head's hosted
+  CI re-runs the full suite.
 - [ ] (2026-12-10) Publish the corrected head, re-request the ExecPlan
   assessment, mark ready, and squash-merge.
 
@@ -418,6 +433,13 @@ line may change.
   assessments `PR216-EXECPLAN-20261210-01` through `-03` found these in scope;
   the roadmap and fixture corrections are limited to claims this task
   introduced. Date: 2026-12-10.
+- D18. Resolve the formal-review findings. The historical `EP-M5` force-push
+  block is labelled as evidence and a fast-forward `EP-M6` publication path is
+  documented; the developer-docs contract asserts stable identifiers and
+  commitment fragments instead of full sentences; and the bare `ty: ignore` is
+  retained because no named rule is accepted by both the CI-latest and locally
+  installed `ty` versions, while the suppression remains line-scoped and ty's
+  blanket-ignore rule is not enabled in this repository. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -1121,12 +1143,13 @@ Review every range-diff omission or unpaired commit. The known evidence rewrite
 is manually mapped `9b00cc7 -> db36e83`; later plan commits should be listed
 explicitly. Do not accept an empty review just because Git exits 0.
 
-Publication is authorized only after validation. Bind the lease to the exact
-previously recorded remote head, use SSH, and verify the remote afterwards:
+The force-push block below is historical `EP-M5` evidence: it binds the lease
+to pre-rebase head `914c00e`, which has already been replaced. It documents how
+the rebase was published and must not be rerun.
 
 ```bash
 BRANCH=1-1-3-record-import-boundary-enforcement-decision
-EXPECTED_REMOTE=914c00e593c51589a6846e987d686a685cfa3707
+EXPECTED_REMOTE=914c00e593c51589a6846e987d686a685cfa3707  # historical EP-M5
 git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_REMOTE" \
   git@github.com:leynos/prosidy-darn.git \
   HEAD:"refs/heads/$BRANCH"
@@ -1136,9 +1159,22 @@ git ls-remote git@github.com:leynos/prosidy-darn.git \
   "refs/heads/$BRANCH"
 ```
 
-Expected result: the remote head equals the validated local `HEAD`, the
-tracking ref matches, and `PR #216` remains an open draft with the new head. Do
-not refresh the lease blindly after a rejected push.
+For `EP-M6` and later corrections after publication, push normally and verify
+the fast-forward result; stop if the remote head is not an ancestor of the
+validated local head:
+
+```bash
+BRANCH=1-1-3-record-import-boundary-enforcement-decision
+git push git@github.com:leynos/prosidy-darn.git HEAD:"refs/heads/$BRANCH"
+git fetch git@github.com:leynos/prosidy-darn.git \
+  "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+git ls-remote git@github.com:leynos/prosidy-darn.git \
+  "refs/heads/$BRANCH"
+```
+
+Expected result: the remote head equals the validated local `HEAD` and the
+tracking ref matches. Do not force-push again after publication; add a
+corrective commit instead.
 
 ## Validation and acceptance
 
@@ -1161,10 +1197,11 @@ The rebase revision is accepted only when:
   skips;
 - the closure commit contains only this ExecPlan;
 - the worktree is clean, no rebase state remains, and the remote head matches
-  the validated local head after force-with-lease;
-- `PR #216` is open as a draft and its summary, walkthrough, validation
-  evidence, notes, and links describe the integrated branch rather than the
-  superseded pre-rebase state.
+  the validated local head after the historical `EP-M5` force-with-lease and the
+  `EP-M6` fast-forward corrections;
+- `PR #216` is open and ready for review once readiness is verified, and its
+  summary, walkthrough, validation evidence, notes, and links describe the
+  integrated branch rather than the superseded pre-rebase state.
 
 No performance, new security-scan, snapshot, Rust-behaviour, or formal-proof
 criterion is added. Future code milestones must restore all applicable unit,
@@ -1375,3 +1412,7 @@ instructions.
 - 2026-12-10: assessment `-03` found no further implementation defect and led
   only to the interface-contract wording correction for the now-executed exit-2
   and malformed-output cases.
+- 2026-12-10: assessment `-04` cleared the implementation; the formal review
+  then led to the historical publication-block labelling, stable-fragment
+  documentation contracts, and the version-compatibility rebuttal for the
+  line-scoped `ty` suppression.

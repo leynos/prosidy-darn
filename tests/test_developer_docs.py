@@ -248,44 +248,46 @@ def test_import_boundary_adr_is_accepted() -> None:
 def test_import_boundary_adr_defines_hecate_decision() -> None:
     """Lock the accepted ADR-0004 hecate decision before adapter work."""
     import_boundary_adr = normalize_whitespace(read_document(IMPORT_BOUNDARY_ADR))
-    required_phrases = (
-        "hecate is the v1 import-boundary fitness function",
-        (
-            "hecate is pinned by a full 40-character commit SHA and run "
-            "out-of-process through `uv tool run`"
-        ),
-        (
-            "import-linter is documented as a command-level fallback behind "
-            "the planned `make check-imports` seam"
-        ),
-        (
-            "hecate is never added to `pyproject.toml` and is never referenced "
-            "by bare name, because the PyPI `hecate` is an unrelated project"
-        ),
-        (
-            "The production policy models five groups: `domain`, `ports`, "
-            "`application`, `adapters`, and `config`"
-        ),
-        (
-            "`domain`, `application`, and `ports` must not import adapters, "
-            "Cyclopts, Rich, the Markdown parser package, renderer "
-            "infrastructure, or delivery code, while `config` may"
-        ),
-        (
-            "hecate exits 0 when the check passes, 1 when it finds violations, "
-            "and 2 on a configuration or input error"
-        ),
+    required_fragments = (
+        # Checker identity and isolation.
+        "leynos/hecate",
+        "v1 import-boundary",
+        "full 40-character commit SHA",
+        "`uv tool run`",
+        "never added to `pyproject.toml`",
+        "never referenced by bare name",
+        "unrelated project",
+        # Fallback seam.
+        "`import-linter`",
+        "command-level fallback",
+        "`make check-imports`",
+        # Five-group model.
+        "five groups",
+        "`domain`",
+        "`ports`",
+        "`application`",
+        "`adapters`",
+        "`config`",
+        # Directed dependency rule.
+        "must not import adapters",
+        "Cyclopts",
+        "Markdown parser",
+        "delivery code",
+        # Exit-code contract.
+        "exits 0",
+        "finds violations",
+        "configuration or input error",
     )
 
-    missing_phrases = [
-        phrase
-        for phrase in required_phrases
-        if normalize_whitespace(phrase) not in import_boundary_adr
+    missing_fragments = [
+        fragment
+        for fragment in required_fragments
+        if normalize_whitespace(fragment) not in import_boundary_adr
     ]
 
-    assert missing_phrases == [], (
+    assert missing_fragments == [], (
         f"missing import-boundary commitments in {IMPORT_BOUNDARY_ADR}: "
-        f"{missing_phrases}"
+        f"{missing_fragments}"
     )
 
 
