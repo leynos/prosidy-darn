@@ -1,1068 +1,1499 @@
 # Record the import-boundary enforcement decision
 
-This ExecPlan (execution plan) is a living document. The sections `Constraints`,
-`Tolerances`, `Risks`, `Progress`, `Surprises & Discoveries`, `Decision Log`,
-and `Outcomes & Retrospective` must be kept up to date as work proceeds. Each
-revision must remain self-contained.
+This ExecPlan (execution plan) is a living document. `Constraints`,
+`Tolerances (exception triggers)`, `Risks`, `Progress`,
+`Surprises & discoveries`, `Decision log`, `Outcomes & retrospective`,
+`Conformance basis`, and `Verification plan` must remain current. Each revision
+must be self-contained.
 
-Status: DRAFT
+Status: APPROVED (2026-12-09) for implementation through merge by owner
+instruction. `EP-M1`-`EP-M5` are complete and published; `EP-M6` records the
+owner-authorized review hardening and final delivery.
+
+Branch: `1-1-3-record-import-boundary-enforcement-decision`
+
+Roadmap item: `1.1.3` in `docs/roadmap.md`.
+
+Review PR: #216, opened as a draft and marked ready on 2026-12-10, targeting
+`main`. PR #21 is closed and marked superseded by #216.
+
+Current target: `origin/main` at `d57d55153f9e035a74b29ce393de22e6e02c2194`.
+
+Rebased implementation head before this plan-closure edit:
+`99b0bbe3624e5d409fba8e8c9522ab139dc45c20`.
+
+Read `Purpose / big picture`, `Current integrated state`, `Progress`, `EP-M5`,
+and `Verification plan` first. The remaining sections provide traceability,
+commands, recovery, and historical evidence.
 
 ## Purpose / big picture
 
-Roadmap task 1.1.3 closes the import-boundary blocking decision for Prosidy
-Darn: v1 must name the continuous-integration (CI) fitness function that
-prevents `prosidy_darn.domain` and `prosidy_darn.application` from importing
-adapters, Cyclopts, parser packages, renderer infrastructure, or delivery code.
-The decision matters because the hexagonal dependency rule is cheap to enforce
-before adapters exist and expensive to retrofit afterwards. Once the CLI,
-parser adapters, and renderers depend on a chosen tool's configuration shape,
-swapping it becomes a cross-cutting change.
+Roadmap 1.1.3 selects a continuous-integration (CI) fitness function for the
+hexagonal dependency rule. A fitness function is an automated check that holds
+an architectural property true as the system evolves. Here, source dependencies
+must point inward: `prosidy_darn.domain`, `application`, and `ports` must not
+import adapters, Cyclopts, parser or renderer infrastructure, delivery code, or
+vendor libraries. Technical design §16 names domain and application; ADR-0004
+also makes `ports` explicit.
 
-A "fitness function", in the sense of Ford, Parsons, and Kua's _Building
-Evolutionary Architectures_, is an automated check that holds an architectural
-characteristic true as the system evolves. For Prosidy Darn the characteristic
-is the hexagonal dependency rule (Cockburn's ports and adapters; Martin's
-Dependency Rule): all source dependencies point inward, so the pure domain and
-the application layer never name an adapter, a framework, or a vendor library.
+The accepted `docs/adrs/adr-0004-import-boundary-fitness-check.md` chooses
+`leynos/hecate`, source-pinned at a full commit SHA and run out-of-process with
+`uv tool run --python 3.14`. Import Linter is a command-level contingency
+behind the planned `make check-imports` seam, not an assumed drop-in
+replacement.
 
-The repository already contains a stub
-`docs/adrs/adr-0004-import-boundary-fitness-check.md` whose status is
-"Proposed" and whose decision outcome is "Pending". This plan therefore
-finalizes and closes an existing decision rather than creating a new ADR file.
-The chosen tool is `leynos/hecate`, a purpose-built df12 hexagonal-architecture
-checker, with the mature PyPI package `import-linter` named as the pre-vetted
-fallback.
+The branch contains the accepted ADR, documentation contracts, and a
+clean/dirty fixture demonstration.
+`test_clean_tree_passes_import_boundary_check` expects exit 0, `ok is True`,
+and no violations. `test_dirty_tree_fails_import_boundary_check` expects exit 1,
+`ok is False`, and at least the domain-to-adapter and domain-to-external
+edges. A green pytest or CI summary with skips is not fixture acceptance
+evidence.
 
-Unlike roadmap tasks 1.1.1 and 1.1.2, which were documentation-only, task 1.1.3
-carries an executable success criterion: "the chosen check can fail a boundary
-violation in a minimal fixture branch". A prose ADR cannot satisfy a criterion
-whose verb is "fail". This plan therefore also adds a durable, re-runnable
-demonstration: a self-contained architecture fixture plus a pytest test that
-runs the selected checker and proves it reports a violation (exit status 1) on
-a dirty fixture and passes (exit status 0) on a clean one.
-`docs/adrs/adr-0006-test-matrix-phase-scope.md` already scopes "import-boundary
-checks" into Phase 1 tests, so this demonstration is in already-accepted scope.
+The rebase integrates those artefacts with current `main`, including canonical
+ADR naming, current lint/typecheck/dead-code tooling, spelling, workflow
+checks, and native-wheel validation. It does not create the real hexagonal
+package layout or enable a production import gate. Those remain roadmap 1.2.1
+and 1.2.3.
 
-After this plan is approved and implemented, a maintainer can observe success
-by reading the accepted ADR-0004, seeing roadmap item 1.1.3 marked done,
-running the documentation and Python quality gates without failures, and
-watching the new fixture test prove that the selected checker fails a
-deliberate domain-to-adapter import while passing a clean fixture.
+## Current integrated state
 
-The implementation carried out from this plan must not create the real
-`prosidy_darn.domain`, `prosidy_darn.application`, `prosidy_darn.ports`,
-`prosidy_darn.adapters`, or `prosidy_darn.config` packages; must not add
-Cyclopts, Rich, or the checker to `pyproject.toml`; and must not wire the
-checker into `make lint` or `make all` against real source. Those are the
-distinct jobs of roadmap tasks 1.2.1, 1.2.2, and 1.2.3 respectively.
+The original replay boundary was `28afd9fc73567c5de0369b3ce7f3af32eb1a80ff`,
+and the pre-rebase head was `914c00e593c51589a6846e987d686a685cfa3707`. The ten
+task-owned commits were replayed onto `d57d551` using Git's merge backend and
+`zdiff3`. No rebase is active. The resulting pre-closure head is `99b0bbe`.
 
-## Context and citations
+The integrated tree has these properties:
 
-`docs/roadmap.md` defines roadmap item 1.1.3 under "Ratify the v1 decisions
-that block implementation". The item requires
-`docs/adrs/adr-0004-import-boundary-fitness-check.md`, lists 1.0.1 and 1.1.1 as
-prerequisites (both already done), and declares success as: "the chosen check
-can fail a boundary violation in a minimal fixture branch". The roadmap also
-points to `https://github.com/leynos/hecate` for hexagonal-architecture
-enforcement tooling, and lists three sibling tasks that this plan must not
-encroach upon: 1.2.1 (create the hexagonal package layout), 1.2.2 (add the v1
-runtime and development dependencies, including Cyclopts and Rich, so
-`make build` installs the toolchain), and 1.2.3 (wire the selected check into a
-Makefile target so a deliberate domain-to-adapter import fails with an
-actionable diagnostic).
+- One accepted ADR exists at the canonical
+  `docs/adrs/adr-0004-import-boundary-fitness-check.md`. Its 2026-11-13
+  filename addendum is preserved, and a 2026-12-09 integration addendum records
+  current ADR-0008 runner semantics and fallback limits.
+- `Makefile` retains `main`'s CV-005, mdtablefix, spelling, Skylos, Clippy, and
+  workflow-contract changes. It adds only the Hecate pin/spec/command and
+  test-target pin export. The command uses `$(UV)` and names ADR-0004.
+- `docs/developers-guide.md` documents the Hecate pin and planned gate alongside
+  the current Ruff/Pylint/`ty`/Skylos architecture. No retired Pylint shim is
+  reintroduced.
+- `docs/prosidy-darn-technical-design.md` §18 records ADR-0004 and removes only
+  the settled import-boundary question from the open-decision list.
+- `docs/contents.md` marks ADR-0004 accepted and links this ExecPlan.
+- `docs/roadmap.md` marks 1.1.3 complete and records the clean/dirty evidence.
+  Its durable task text deliberately omits a mutable PR number; `PR #216` is
+  tracked in this plan and in GitHub.
+- `tests/test_developer_docs.py` retains every `main` test and adds three
+  import-boundary contracts using canonical paths and `normalize_whitespace`.
+- `tests/helpers/import_boundary.py` and
+  `tests/test_import_boundary_helpers.py` hold the shared pin lookup,
+  availability probe, JSON/failure mapping, and their unit tests, while
+  `tests/test_import_boundary_fitness.py` exercises the real checker
+  out-of-process.
+- No packaging manifest, lockfile, workflow, Rust source, public API, or user
+  guide change was introduced by this task.
 
-`docs/prosidy-darn-technical-design.md` is the architectural source of truth.
-Section 4 states that all dependencies point inward and that domain modules
-must not import Cyclopts, `mdast`, PyO3 extension modules, HTTP clients,
-filesystem delivery code, or text-to-speech (TTS) vendor libraries. Section 5
-enumerates the driving and driven ports. Section 9 names the package boundary,
-lists `prosidy_darn.ports` as a distinct package holding driven-port protocols,
-and states that `prosidy_darn.config` is the composition root that may import
-adapters and Cyclopts while `domain` and `application` may not. Section 16
-defines the one architecture fitness function: "`prosidy_darn.domain` and
-`prosidy_darn.application` must not import from `prosidy_darn.adapters` or
-Cyclopts. The CI gate should include an import-boundary check before the first
-non-trivial adapter lands." Section 18 lists the open decision "Which
-import-boundary checker should enforce hexagonal dependency rules" and records
-the already-accepted ADR-0001 and ADR-0002 outcomes; this task must record the
-ADR-0004 outcome there and remove the open-decision bullet.
+PR #20 and PR #21 are historical delivery records. PR #21 is closed with a
+superseded-by-#216 comment. `PR #216` is the only current review vehicle.
 
-`docs/adrs/adr-0001-markdown-parser-boundary.md` and
-`docs/adrs/adr-0002-tokenizer-and-semantic-scoring-policy.md` are the accepted
-ADRs to use as structural templates: status acceptance, decision drivers,
-options table with a caption, decision outcome, goals and non-goals, migration
-plan, known risks and limitations, and architectural rationale.
-
-`docs/adrs/adr-0006-test-matrix-phase-scope.md` scopes Phase 1 tests to
-import-boundary checks, public import tests, developer-documentation checks,
-and ADR link validation, and defers `pytest-bdd`, `syrupy`, Hypothesis,
-CrossHair, and Verus until the product surfaces they validate exist. The line
-that scopes "import-boundary checks" into Phase 1 is the warrant for adding a
-fixture test in this task.
-
-`docs/adrs/adr-0008-two-tier-linting-architecture.md` is the precedent for
-adopting a pinned, off-PyPI, git-referenced internal tool
-(`leynos/pylint-pypy-shim`) through `uv tool run`, and for keeping such a tool
-out of the project virtual environment. ADR-0004 composes with ADR-0008: the
-import-boundary check is a distinct third gate, separate from the two lint
-tiers, and must not be folded into `make lint` because the Pylint tier runs
-under PyPy (per ADR-0008), whose managed interpreter lags the project's Python
-3.14 target and cannot run hecate.
-
-`docs/developers-guide.md` documents the hexagonal package layout, the two-tier
-lint architecture, the Makefile lint variables (including
-`PYLINT_PYPY_SHIM_REF`), and the Phase 1 quality gates. It is the place to
-document the new `HECATE_REF` pin, the future `check-imports` seam, and the
-pin-update discipline.
-
-`docs/documentation-style-guide.md` defines ADR naming and content conventions,
-British English with Oxford spelling, 80-column prose wrapping, 120-column code
-wrapping, language identifiers on fenced blocks, and captions on every table.
-
-`tests/test_developer_docs.py` contains the documentation-contract tests for
-ADR-0001 and ADR-0002. New ADR-0004 contract tests must mirror that pattern:
-status-acceptance assertions, required-phrase assertions over the policy text,
-and roadmap closure linked to ADR acceptance. The constants `INITIAL_ADR_PATHS`
-and `PHASE_ONE_QUALITY_GATES` already include ADR-0004 and the gate commands.
-
-`tests/test_public_api.py` exercises the current scaffold package
-(`prosidy_darn/__init__.py`, `_runtime.py`, `pure.py`). The new fixture test
-must not collide with it or with the real package namespace.
-
-`Makefile` exposes `check-fmt`, `lint`, `typecheck`, `test`, `markdownlint`, and
-`nixie` gates and defines the `PYLINT_PYPY_SHIM_REF` pin and the
-`uv tool run --from 'git+https://...@<ref>'` invocation pattern (lines 14-16)
-that this task mirrors for hecate.
-
-`pyproject.toml` declares `requires-python = ">=3.14"`, an empty
-`dependencies = []`, and a `dev` dependency group. This task must not modify
-its dependency tables.
-
-### External prior art gathered with Firecrawl
-
-The following findings, gathered during planning, support and constrain the
-decision. They are recorded so the implementer need not re-research them.
-
-- `leynos/hecate` is a standalone Python architecture checker for df12 internal
-  hexagonal projects. It scans package roots with the standard-library `ast`
-  module, classifies each import into ordered groups declared in
-  `[tool.hecate]` (each group has `name`, `prefixes`, and `allowed`), supports
-  `include_external_packages` to classify external prefixes such as `cyclopts`,
-  supports `ignore_imports` for documented composition-root exceptions, expands
-  `__init__.py` re-exports including statically resolvable star exports, emits
-  `text` or `json` (`--format`), and uses exit codes 0 (clean), 1 (violations),
-  and 2 (configuration or input error). It requires Python >=3.14, uses
-  Cyclopts internally, and is configured through `[tool.hecate]` in
-  `pyproject.toml` or a `--config PATH` file with the same table shape. Its CLI
-  is `hecate check`.
-- The PyPI distribution named `hecate` is an unrelated project (David MacIver's
-  ncurses CLI tester). `leynos/hecate` is therefore not installable by bare
-  name and must be referenced only by a pinned git URL, exactly like
-  `pylint-pypy-shim`. The implementer must resolve hecate's current
-  default-branch HEAD with
-  `git ls-remote https://github.com/leynos/hecate.git HEAD` and pin that full
-  40-character commit SHA at implementation time.
-- `import-linter` 2.11 (by David Seddon) is a Production/Stable, BSD-2-licensed
-  PyPI package supporting current CPython, including the project's Python 3.14
-  target. Its `forbidden` contract with `include_external_packages = True`
-  expresses the exact requirement
-  (`source_modules = [prosidy_darn.domain, prosidy_darn.application,
-  prosidy_darn.ports]`;
-  `forbidden_modules` listing adapters plus `cyclopts`, `rich`, and the parser
-  and renderer packages), and its `layers` contract maps onto the
-  domain/application/adapters layering. Its companion `grimp` builds the import
-  graph (Rust core) and catches indirect chains. Its CLI is `lint-imports`; it
-  exits non-zero on a broken contract; it has no documented machine-readable
-  output format. It is the named fallback for ADR-0004.
-- `tach` (gauge-sh, Rust-backed, ~2.7k stars, PyPI, supports the project's
-  Python 3.14 target) enforces first-party module boundaries via `tach.toml`
-  and can check external dependencies, but its model is module-graph-centric
-  rather than the hexagonal-group model hecate uses. It is a secondary
-  alternative.
-- `PyTestArch` and the hand-rolled "walk the package with `ast` and assert"
-  approach are both viable but require bespoke maintenance and re-implement
-  what hecate already provides for df12 projects.
-- Ruff's `flake8-tidy-imports` `banned-api` (TID251) is a global ban table with
-  no per-source-module direction, so it cannot express "config may import
-  adapters but domain may not" without brittle per-directory `.ruff.toml`
-  carve-outs that must re-declare the whole banned-api table. It is
-  disqualified for the directional rule and should not be revisited naively.
-
-### Community-of-experts review
-
-A six-member Logisphere expert panel reviewed the proposed decision before this
-draft. Their unanimous conclusions are folded into this plan: adopt the tool
-plus a durable fixture plus a demonstration test at 1.1.3 (not documentation
-only); install the tool out-of-process through a pinned git reference rather
-than as a `pyproject.toml` dependency, so Cyclopts is never pulled into the
-project virtual environment and task 1.2.2's dependency work is not pre-empted;
-model five groups including `ports`, not four; place external prefixes in the
-`allowed` lists of `config` and the specific adapter groups, not merely
-"forbidden in domain"; assert on JSON output, not brittle text; demonstrate
-both the violation-fails and clean-passes directions; and name `import-linter`
-as the reversible escape hatch. The Decision Log records each adopted
-recommendation.
-
-### Relevant skills
-
-- `leta`, for semantic workspace navigation if code symbols must be inspected.
-- `hexagonal-architecture`, for the dependency-rule and ports-and-adapters
-  framing the ADR must preserve.
-- `execplans`, which defines this document's approval gate before
-  implementation.
-- `firecrawl`, for any remaining open-source-tooling or prior-art checks.
-- `python-testing`, for the subprocess-driven fixture test design.
-- `commit-message`, for file-based commit messages when this plan is
-  implemented.
-- `pr-creation` and `en-gb-oxendict`, for the draft pull request and British
-  English with Oxford spelling.
+`EP-M6` is the only further implementation authorized by this revision. It is
+limited to the fixture diagnostic-comment and documentation corrections, helper
+unit tests in the existing test module, the developer-docs contract test, the
+task-owned roadmap accuracy qualification, and this ExecPlan. Production
+wiring, fixture-policy hardening beyond the stated unit witnesses, fallback
+activation, and dependency updates all need separate approval.
 
 ## Constraints
 
-Do not implement the real hexagonal package layout in this task. The approved
-implementation must not create `prosidy_darn.domain`,
-`prosidy_darn.application`, `prosidy_darn.ports`, `prosidy_darn.adapters`, or
-`prosidy_darn.config`. Those packages are roadmap task 1.2.1.
+- Preserve the accepted Hecate decision, acceptance date, canonical ADR addenda,
+  and all `main` improvements. Do not create a second ADR at the retired path.
+- Do not create real `domain`, `application`, `ports`, `adapters`, or `config`
+  packages. That is roadmap 1.2.1.
+- Do not wire Hecate into `make lint`, `make all`, or real-source CI. Task 1.2.3
+  owns that work after 1.2.1.
+- Do not add Hecate to `pyproject.toml` or install the unrelated PyPI package by
+  bare name. Hecate must remain an isolated full-SHA `uv tool run` invocation.
+- Do not change dependency manifests, lockfiles, CI workflows, public APIs,
+  document/rendering behaviour, or `docs/users-guide.md`.
+- The post-rebase plan-closure commit may change only this ExecPlan. Any other
+  outstanding change requires a fresh review and explicit approval.
+- Use `UV_PYTHON=python3.14` for local validation. An unqualified environment
+  selected Python 3.15 and triggered `main`'s intentional native-wheel guard;
+  this is a validation-environment correction, not a source change.
+- Keep using `zdiff3`. The operation used command-scoped Git text merging in
+  place of ambient Weave selection; no global or repository merge configuration
+  was changed.
+- Follow `docs/documentation-style-guide.md`: Oxford en-GB spelling, 80-column
+  prose, 120-column code blocks, language-tagged fences, and dash bullets.
+- Force-push only after the final gates pass, and bind the lease to the recorded
+  remote head `914c00e593c51589a6846e987d686a685cfa3707`.
 
-Do not add the checker, Cyclopts, Rich, or any runtime dependency to
-`pyproject.toml`. hecate must be referenced only through a pinned git URL
-invoked by `uv tool run`, never added to `[project.dependencies]` or
-`[dependency-groups]`. Adding it to the dev group would pull its Cyclopts
-dependency into the project virtual environment, contradicting the very
-boundary this decision enforces, and would do task 1.2.2's dependency-spine
-work. If satisfying 1.1.3 appears to require a `pyproject.toml` dependency
-change, stop and escalate.
+## Tolerances (exception triggers)
 
-Do not wire the checker into `make lint`, `make all`, or any aggregate gate
-that scans real source. The demonstration runs only against the self-contained
-fixture through the new pytest test. Wiring the gate against the real
-`prosidy_darn` tree is roadmap task 1.2.3.
+The post-rebase comparison base is `99b0bbe3624e5d409fba8e8c9522ab139dc45c20`.
+The ExecPlan is excluded from every size budget. Production/test Python and
+executable Makefile logic are code; TOML, workflow YAML, manifests, and
+lockfiles are configuration; other Markdown is documentation. Count each hunk
+once.
 
-Do not run hecate in-process. hecate is not a project dependency; it is an
-isolated CLI tool whose own Cyclopts dependency must stay out of the project
-virtual environment and test process. The demonstration test must shell out to
-hecate as a subprocess through:
+Run these controls from the candidate root before committing. The two scoped
+tracked commands and the untracked command must print nothing; porcelain status
+must name only the ExecPlan:
 
-```console
-uv tool run --python 3.14 \
-  --from 'git+https://github.com/leynos/hecate.git@<sha>' hecate ...
+```bash
+PLAN=docs/execplans/1-1-3-record-import-boundary-enforcement-decision.md
+BASE=99b0bbe3624e5d409fba8e8c9522ab139dc45c20
+git status --porcelain=v1 --untracked-files=all
+git diff --name-only "$BASE" -- . ":(exclude)$PLAN"
+git diff --cached --name-only "$BASE" -- . ":(exclude)$PLAN"
+git ls-files --others --exclude-standard -- . ":(exclude)$PLAN"
 ```
 
-and must never execute `import hecate`. Invoking `uv tool run --python 3.14`
-also pins the tool to the project's Python 3.14 target regardless of the
-interpreter that runs `pytest`.
+After committing, `git diff-tree --no-commit-id --name-only -r HEAD` must print
+only the ExecPlan.
 
-Pin hecate by a full 40-character commit SHA, never a branch or tag, so the pin
-is immutable and reproducible, mirroring `PYLINT_PYPY_SHIM_REF`.
+- Files: stop if the closure commit changes any non-ExecPlan file.
+- Code: zero net lines outside the historical replay and reviewed conflict
+  resolutions.
+- Configuration: zero net lines outside the historical replay and reviewed
+  conflict resolutions.
+- Documentation: zero net lines outside this ExecPlan for the closure commit.
+- Interface: stop if a runtime, CLI, JSON, import, or persisted-format change is
+  still required.
+- Dependencies: stop if a package, pin, or lockfile change is still required.
+- Architecture: stop if Hecate replacement, a different dependency rule, or a
+  real-source gate appears necessary.
+- Iterations: stop after three unsuccessful fixes for the same gate failure.
+- Timeouts: preserve the log and conflict state. Retry with reused caches only
+  after distinguishing a harness timeout from a test or compiler failure.
+- Ambiguity: stop if a new conflict would change the accepted tool decision or
+  task ownership rather than reconcile text and references.
 
-Never reference hecate by bare name. The PyPI `hecate` is an unrelated package.
-The ADR, the Makefile comment, and the developers' guide must warn that a bare
-`uv add hecate`, `pip install hecate`, or requirements entry installs the wrong
-project.
+The original planning allowance was 400 net documentation lines and 200
+combined lines of test/fixture/Makefile code. The historical branch exceeded
+the combined allowance without recording an increase. Measured against
+`28afd9f`, it contained 314 net code lines, 60 net fixture-configuration lines,
+and 285 net documentation lines outside the ExecPlan. This is historical
+evidence, not retroactive authorization.
 
-Preserve the hexagonal dependency rule in the documented production
-configuration. The ADR must model `domain` and `application` (and `ports`) so
-they cannot import adapters, Cyclopts, Rich, the parser package, renderer
-infrastructure, delivery code, or TTS vendor libraries, while `config` (the
-composition root) and the relevant adapter groups may.
+No comparable completed ExecPlan with repeated approved budget increases was
+identified. The zero closure budgets prevent the final evidence edit from
+hiding additional implementation.
 
-Keep the public API and user-facing behaviour unchanged. This task changes
-documentation, a Makefile tool reference, and tests only. `docs/users-guide.md`
-changes only if a user-visible statement must be corrected, which this task
-should not require.
-
-Use British English with Oxford spelling. Follow the documentation style guide:
-wrap Markdown prose and bullets at 80 columns, wrap code at 120 columns, use
-dash bullets, give every fenced code block a language identifier, and caption
-every table.
-
-The plan must be approved before implementation begins. Silence is not approval.
-
-Do not mark roadmap item 1.1.3 done until the approved implementation has added
-the fixture demonstration and contract tests, passed the required gates,
-cleared CodeRabbit concerns, been committed, and been pushed.
-
-## Tolerances
-
-Stop and ask for direction if implementation of the approved plan requires
-changes outside these paths:
-
-- `docs/adrs/adr-0004-import-boundary-fitness-check.md`
-- `docs/roadmap.md`
-- `docs/prosidy-darn-technical-design.md`
-- `docs/developers-guide.md`
-- `docs/contents.md`
-- `docs/users-guide.md` (only if a user-visible statement must be corrected)
-- `docs/execplans/1-1-3-record-import-boundary-enforcement-decision.md`
-- `Makefile` (add the `HECATE_REF`, `HECATE_SPEC`, and `HECATE` variables and
-  export them to the `test` target; do not add a gate to `lint`/`all`)
-- `tests/test_developer_docs.py`
-- `tests/test_import_boundary_fitness.py` (new)
-- `tests/fixtures/import_boundary/**` (new fixture trees and config)
-- `.github/workflows/ci.yml` and `.github/workflows/release.yml` (correct the
-  erroneous `python-version: '3.13'` pins to `3.14`)
-
-Stop and ask for direction if more than 400 net lines of documentation, or more
-than 200 net lines of test, fixture, and Makefile code combined, are needed.
-This task records a decision and proves the tool on a fixture; it must not
-become an adapter or package-layout implementation slice.
-
-Stop and ask for direction if any of these scope expansions become necessary:
-
-- creating any real `prosidy_darn` domain, application, ports, adapters, or
-  config package;
-- adding a runtime or development dependency to `pyproject.toml`, including the
-  checker itself, Cyclopts, or Rich;
-- wiring the checker into `make lint`, `make all`, or any gate over real source;
-- selecting a checker other than hecate as the v1 primary.
-
-Stop and ask for direction if hecate cannot be fetched or run at all during
-implementation (network restriction, removed SHA, interpreter unavailable), so
-the demonstration evidence cannot be captured even once. Record the blocker in
-the Decision Log rather than weakening the success criterion.
-
-Stop and ask for direction if any quality gate still fails after three focused
-fix attempts.
-
-Stop and ask for direction if `make fmt` rewrites unrelated Markdown or source
-files. Restore unrelated formatting churn before continuing, unless the user
-explicitly accepts the broader change.
-
-Stop and ask for direction if CodeRabbit reports concerns that would require
-adapter implementation, package-layout creation, or dependency changes to
-resolve. For documentation, test, or Makefile-scoped concerns, revise and rerun
-the relevant checks.
+`EP-M6` supersedes the closure-commit zero-scope rule for the fixture
+`ty: ignore` comment, the dirty-fixture `model.py` docstring, the shared helper
+module `tests/helpers/import_boundary.py` with its unit-test module
+`tests/test_import_boundary_helpers.py`, the probe docstring, the
+developer-docs contract test in `tests/test_developer_docs.py`, and a
+task-owned accuracy qualification in the roadmap 1.1.3 entry. The roadmap,
+fixture, and contract-test changes are limited to claims and contracts this
+task introduced. Outside this ExecPlan, no other tracked file may change, and
+no production or configuration line may change.
 
 ## Risks
 
-Risk: Single-maintainer, off-PyPI supply chain. hecate is a df12-internal tool
-with an effective bus factor of one, pinned by git SHA, and is the sole v1
-architecture gate. Severity: medium. Likelihood: medium. Mitigation: pin a full
-SHA; record `import-linter` 2.11 as the named, capability-equivalent fallback
-with a config-only migration path behind a stable `check-imports` seam; note
-that the tool is small stdlib-`ast` code and cheap to fork or vendor.
-
-Risk: PyPI name collision. A future `uv add hecate` or requirements entry would
-install an unrelated package. Severity: medium. Likelihood: medium. Mitigation:
-warn prominently in the ADR, the Makefile comment, and the developers' guide
-that hecate is git-ref-only and must never be referenced by bare name.
-
-Risk: Erroneous CI Python pin. The project targets Python >=3.14, but
-`.github/workflows/ci.yml` and `.github/workflows/release.yml` pin `3.13`,
-which is a defect: CI does not exercise the supported interpreter. Severity:
-medium. Likelihood: high (already present). Mitigation: correct both workflows
-to `3.14` as part of this task. Independently, hecate runs only as an isolated
-`uv tool run --python 3.14` subprocess (never imported), so it is unaffected by
-the interpreter that runs `pytest`, and the Pylint tier's managed PyPy
-(ADR-0008) remains a deliberate, separate exception.
-
-Risk: False green (silent no-op). A mistyped prefix, an omitted external
-package, a barrel re-export, or an unknown-key-ignored config could make the
-dirty fixture pass with exit 0. Severity: high. Likelihood: medium. Mitigation:
-the demonstration asserts both directions on the same config path — clean
-passes (exit 0, no violations) and dirty fails (exit 1, the specific offending
-edge named) — and treats exit 2 as a harness failure distinct from exit 1.
-
-Risk: Mis-modelled `ports` group. The technical design lists
-`prosidy_darn.ports` as a distinct package that `domain` and `application`
-legitimately import. A four-group model (domain, application, adapters, config)
-would either flag every `domain -> ports` import or leave `ports` unclassified.
-Severity: high. Likelihood: high if ignored. Mitigation: the ADR models five
-groups with explicit `allowed` lists, granting `domain` and `application` an
-inward edge to `ports`, and granting adapters an edge to `domain.ir` and
-`ports`.
-
-Risk: External import-name versus distribution-name skew.
-`include_external_packages` keys on the top-level import name, which can differ
-from the PyPI distribution name (for example the Markdown parser). A wrong name
-silently never fires. Severity: medium. Likelihood: medium. Mitigation: the ADR
-records the requirement to verify each banned and allowed external's actual
-import top-level name; the fixture uses a stand-in external prefix so the
-demonstration is self-contained and needs no real dependency installed.
-
-Risk: Brittle text assertions. Asserting on hecate's human-readable text
-couples the test to unstable wording, ordering, and path rendering. Severity:
-medium. Likelihood: medium. Mitigation: the test asserts on `--format json`
-structured fields and module-dotted identifiers, never absolute filesystem
-paths.
-
-Risk: Static-analysis blind spot. hecate (like every static checker) cannot see
-dynamic imports (`importlib.import_module`, `__import__`). The existing
-`_runtime.py` already uses `__import__`. Severity: low for this task.
-Likelihood: low. Mitigation: record it as an accepted limitation shared by all
-static checkers, mitigated by code review and the convention that dynamic
-imports live in `config` or `_runtime`.
-
-Risk: Fixture pollutes the real run later. A fixture placed inside the real
-package namespace would be swept into the production hecate run after 1.2.1.
-Severity: medium. Likelihood: low. Mitigation: keep the fixture under
-`tests/fixtures/import_boundary/` with its own `--config` file, outside the
-`prosidy_darn` import surface.
-
-Risk: Demonstration proves tool capability, not production-config correctness.
-Because the real packages do not exist until 1.2.1, a green fixture says
-nothing about whether the production `[tool.hecate]` groups are right.
-Severity: medium. Likelihood: high if unstated. Mitigation: the ADR states this
-limitation explicitly and assigns the real-tree proof to task 1.2.3's success
-criterion.
+- Risk: fixture tests skip and leave a green suite when the checker or pin is
+  unavailable. Severity: medium. Likelihood: medium. Mitigation: collect `-rs`
+  output, require both tests `PASSED`, and reject any `SKIPPED` line. Changing
+  production skip behaviour is a separate task.
+- Risk: external distribution and import names differ, leaving production rules
+  ineffective. Severity: medium. Likelihood: medium. Mitigation: task 1.2.3
+  must verify every installed import name and prove an actionable real-tree
+  failure.
+- Risk: the Hecate source SHA is mistaken for a locked tool environment.
+  Severity: medium. Likelihood: medium. Mitigation: call it a source pin only;
+  review transitive dependency constraints or locking before making a stronger
+  reproducibility claim.
+- Risk: Hecate's single-maintainer, off-PyPI supply chain becomes unavailable.
+  Severity: medium. Likelihood: medium. Mitigation: preserve the source pin and
+  Import Linter contingency. Activation needs configuration, diagnostics,
+  directed-contract parity, version review, and differential fixture evidence.
+- Risk: static analysis misses dynamic imports. Severity: low for this task.
+  Likelihood: low. Mitigation: keep dynamic imports in composition/runtime
+  infrastructure and review them explicitly.
+- Risk: a timeout discards conflict work or is mistaken for a test failure.
+  Severity: medium. Likelihood: observed during rebase. Mitigation: preserve
+  each log, inspect process and index state, and retry with reused caches only
+  when the evidence shows a harness limit rather than a code failure.
+- Risk: historical `/tmp` logs disappear. Severity: low. Likelihood: high over
+  time. Mitigation: put concise results in the PR execution record and label
+  June results as historical rather than fresh evidence.
+- Risk: recovery uses an obsolete SHA after the branch moves. Severity: high.
+  Likelihood: low with controls. Mitigation: retain the named recovery refs and
+  never reset or force-push again after publication without new authorization.
 
 ## Progress
 
-- [x] (2026-06-09) Loaded the `leta`, `python-router`, and
-  `hexagonal-architecture` skills and the `execplans` skill, and created a leta
-  workspace for this repository.
-- [x] (2026-06-09) Read the roadmap, the technical design (sections 4, 5, 9, 16,
-  and 18), ADR-0001, ADR-0002, ADR-0006, ADR-0008, the ADR-0004 stub, the
-  developers' guide, the documentation style guide, the documentation-contract
-  tests, the Makefile, and `pyproject.toml`.
-- [x] (2026-06-09) Inspected `leynos/hecate` (README, configuration schema, and
-  `pyproject.toml`) and confirmed the PyPI name collision, the Python >=3.14
-  requirement, the `[tool.hecate]` schema, and the exit-code taxonomy.
-- [x] (2026-06-09) Ran a Firecrawl-backed research agent team over
-      `import-linter`,
-  `tach`, `PyTestArch`, the custom-`ast` approach, Ruff `flake8-tidy-imports`,
-  and the architecture-fitness-function prior art.
-- [x] (2026-06-09) Ran a six-member Logisphere community-of-experts panel to
-  stress-test and revise the decision before drafting.
-- [x] (2026-06-09) Drafted this pre-implementation ExecPlan.
-- [ ] Receive explicit user approval to implement the plan.
-- [ ] Rename the branch to
-  `1-1-3-record-import-boundary-enforcement-decision` and track the matching
-  remote.
-- [ ] Add the failing documentation-contract tests for ADR-0004 acceptance and
-  confirm they fail for the expected reason.
-- [ ] Add the failing fixture demonstration test
-  (`tests/test_import_boundary_fitness.py`) and fixture trees, and confirm the
-  test fails before the Makefile pin and fixture config exist.
-- [ ] Add the `HECATE_REF`, `HECATE_SPEC`, and `HECATE` Makefile variables and
-  export `HECATE_REF` to the `test` target; pin a full hecate commit SHA.
-- [ ] Finalize ADR-0004 (status, options table, decision, production config,
-  limitations, fallback) and capture the one-shot demonstration evidence.
-- [ ] Align `docs/prosidy-darn-technical-design.md` section 18, the developers'
-  guide, and `docs/contents.md`.
-- [ ] Correct `.github/workflows/ci.yml` and `.github/workflows/release.yml`
-  Python pins from `3.13` to `3.14`.
-- [ ] Mark roadmap item 1.1.3 done.
-- [ ] Run the local gates sequentially and capture logs under `/tmp`.
-- [ ] Run `coderabbit review --agent` and clear in-scope concerns.
-- [ ] Commit with a file-based message, push, and open the draft pull request.
+- [x] (2026-06-09) Produced the initial plan after Firecrawl tooling research
+  and the first six-member expert review.
+- [x] (2026-06-14) Accepted ADR-0004: Hecate primary, Import Linter contingency,
+  full-SHA isolated invocation, and five core groups.
+- [x] (2026-06-15/16) Implemented the ADR, documentation contracts, Makefile
+  pin, and fixture tests; recorded the June gates and review fixes.
+- [x] (2026-12-09) Adopted the existing branch, completed Wyvern reconnaissance
+  and a fresh six-expert review, and reconciled the then-stale plan status.
+- [x] (2026-12-09) Passed the planning revision's formatting, Markdown, Nixie,
+  whitespace, and single-file scope gates.
+- [x] (2026-12-09) Published `914c00e`, closed PR #21 as superseded, and opened
+  draft `PR #216` with the whole-branch review walkthrough.
+- [x] (2026-12-09) Fetched `origin/main`, established the ten-commit replay
+      range,
+  and created recovery refs and patches before rewriting history.
+- [x] (2026-12-09) Replayed all ten commits onto `d57d551`, reviewed nine
+      conflict
+  stops, and recorded every result in the ledger. The pre-closure head is
+  `99b0bbe`.
+- [x] (2026-12-09) Passed the first replayed commit's full gates: 27 tests,
+  typecheck, lint/Clippy, Markdown lint, Nixie, and diff checks. Later replay
+  stops passed targeted compile/format/focused-test/document/diagram gates.
+- [x] (2026-12-09) Recovered from the Python 3.15 environment failure and two
+  background timeout stops without changing packaging contracts or discarding
+  the staged conflict resolution.
+- [x] (2026-12-09) Completed target-only and range-diff audits. All target-only
+  paths match after recording the intentional ADR rename, and all ten replayed
+  commits are accounted for.
+- [x] (2026-12-09) Passed the final full gate retry with warm caches:
+  `make fmt`, `make check-fmt`, `make test`, `make typecheck`, `make lint`,
+  `make markdownlint`, and `make nixie` all exited 0. `make test` reported 30
+  passed, 0 failed, 0 skipped, and one snapshot passed in 725.31s. Evidence is
+  under `/tmp/prosidy-darn-rebase-1-1-3-914c00e.z0JC3r/final-retry1/`.
+- [x] (2026-12-09) Committed the plan closure as `51cac4c`, force-pushed with
+  the recorded lease, and verified `PR #216` at that head.
+- [x] (2026-12-09) Owner approved the plan for implementation through merge and
+  authorized the bounded `EP-M6` review hardening.
+- [x] (2026-12-09) Reproduced the hosted `lint-test` failure: CI installs `ty`
+  unpinned, and 1.3.0 rejected the fixture's older `unresolved-import` ignore
+  name. A bare `ty: ignore` passes both 0.0.82 and 1.3.0.
+- [x] (2026-12-09) Added the CodeRabbit-requested helper unit tests and the
+  real missing-config exit-2 witness. The focused file reports 20 passed, none
+  skipped, with the clean, dirty, and missing-config tests `PASSED`.
+- [x] (2026-12-09) First `make lint` run exposed TID251 (`typing.Iterator`) and
+  PT006 (single-name `parametrize`) in the new tests. Both were fixed; the
+  retried `make lint` passes with Ruff clean, Pylint 10.00/10, Skylos passed,
+  and cached Clippy clean.
+- [x] (2026-12-09) `make check-fmt`, `make markdownlint` (with spelling),
+  `make typecheck`, `make nixie`, `make test-workflow-contracts`,
+  `git diff --check`, the CI-equivalent `ty==1.3.0` check, and
+  `cs delta d57d551 51cac4c` all pass. The spelling gate regenerated
+  `typos.toml` byte-identically.
+- [x] (2026-12-10) Completed the full `make test` retry: **48 passed, 0 failed,
+  0 skipped** in 13.11 seconds. The two earlier failures were environmental:
+  `test_maturin_wheel_build_summary` hit its 900-second pytest timeout while
+  its isolated wheel target waited in the saturated compile-admission pool.
+  Pre-warming the exact helper target through `uv run` made the build cache
+  reusable, and the retry passed without changing the timeout or any test.
+- [x] (2026-12-10) `make lint-rust` passed locally after an 80-minute
+  compile-admission queue: Clippy was cached clean and Whitaker reported no
+  findings. Hosted CI on `51cac4c` had also completed the `Run Rust lint` step
+  with conclusion `success` on the unchanged Rust tree.
+- [x] (2026-12-10) `cs delta` flagged new code duplication across the three
+  mapping tests. They were consolidated into one parametrized test before
+  publication, and the rechecked delta reports no new issue.
+- [x] (2026-12-10) Published the first `EP-M6` head, cleared hosted CI
+  (`lint-test`, run 48449485078, attempt 1, all steps green), and updated the
+  PR description. CodeRabbit's pre-merge `Testing (Unit And Behavioural)` row
+  re-ran and passed automatically.
+- [x] (2026-12-10) ExecPlan assessment `PR216-EXECPLAN-20261210-01` returned
+  `not yet clear` with two accuracy findings: non-string violation fields were
+  coerced rather than rejected, and the probe/roadmap skip claims overclaimed
+  CI coverage. Both are repaired under D17.
+- [x] (2026-12-10) Follow-up assessment `PR216-EXECPLAN-20261210-02` confirmed
+  both repairs and required the missing-config witness to assert the checker's
+  `configuration file does not exist` diagnostic and path, plus a negative case
+  for an unrelated exit-2 error; it also required the dirty-fixture docstring
+  to stop claiming exclusion of the allowed edge. Both are repaired.
+- [x] (2026-12-10) After the D17 repairs, the focused file reports 22 passed
+  with no skips and the full suite reports 50 passed in 7.25 seconds. The other
+  deterministic gates remain green on the repaired candidate; the wheel target
+  was pre-warmed in the same `uv run` environment as `make test` so the 900s
+  harness timeout was not repeated.
+- [x] (2026-12-10) After the `-02` repairs, the focused file reports 23 passed
+  and the full suite reports 51 passed in 8.30 seconds. `make check-fmt`,
+  `make markdownlint`, `make lint`, `make typecheck`, `make nixie`,
+  `make test-workflow-contracts`, `git diff --check`, and the CI-equivalent
+  `ty==1.3.0` check are green on the candidate. Hosted CI on the prior head
+  `fa07d39` also completed every step, including Whitaker, successfully.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-03` found no further
+  implementation correctness defect and required only the interface-contract
+  wording update for the exit-2 and malformed-output cases. It is fixed, and a
+  focused confirmation is requested at the new head.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-04` cleared the whole
+  plan's implementation for the assessed head with no remaining in-scope
+  defect. The PR was marked ready, and the formal review then raised three
+  minor findings: the obsolete publication block is now historical `EP-M5`
+  evidence plus a fast-forward `EP-M6` path; the developer-docs contract uses
+  stable fragments instead of full sentences; and the bare `ty: ignore` is
+  retained with a version-compatibility rebuttal.
+- [x] (2026-12-10) The focused suites for the formal-review fixes pass (23
+  import-boundary and 16 developer-docs tests), together with `make check-fmt`,
+  `make markdownlint`, `make lint`, `make typecheck`, `make nixie`,
+  `make test-workflow-contracts`, `git diff --check`, and the CI-equivalent
+  `ty==1.3.0` check. The full local suite again hit the known 900-second
+  wheel-build queue timeout (50 passed, 1 timed out); the same test passed
+  locally on the prior code head and on hosted CI, and the final head's hosted
+  CI re-runs the full suite.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-05` found no further
+  checker implementation defect and required the exit-code documentation
+  contract to bind codes 0, 1, and 2 to their meanings, and the active `EP-M6`
+  scope to name the developer-docs contract test. Both are repaired.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-06` confirmed both `-05`
+  repairs and found no further implementation defect. Two remaining ExecPlan
+  status/scope inconsistencies are corrected. The refreshed pre-merge checks
+  then required an expanded module docstring for `tests/test_developer_docs.py`
+  and a Hypothesis property test for the environment-SHA fallback invariant;
+  both are added.
+- [x] (2026-12-10) Hosted CI rejected the first property-test head with Pylint
+  C0302 (422/400 lines). The shared helpers moved to
+  `tests/helpers/import_boundary.py` and the unit tests to
+  `tests/test_import_boundary_helpers.py`; every module is under 400 lines,
+  `make lint` reports Pylint 10.00/10 with Skylos passed, and the focused
+  suites pass 40 tests with Ruff and formatting clean.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-08` confirmed the split
+  and required the SHA property to use an independent invalidity specification
+  with generated near-SHA values. The test now uses a local
+  length-and-character-set oracle, generates 40-character values containing a
+  non-hex character, and keeps the named cases; the cache-reset comment is
+  corrected.
+- [ ] (2026-12-10) Publish the corrected head, clear the refreshed pre-merge
+  checks, obtain the final clear assessment, and squash-merge.
 
 ## Surprises & discoveries
 
-- Observation: ADR-0004 already exists as a "Proposed" stub with a pending
-  outcome. Evidence: `docs/adrs/adr-0004-import-boundary-fitness-check.md`
-  lines 3-9. Impact: the implementation finalizes the existing file in place
-  rather than creating a new one, preserving the stable review path the stub
-  promises.
-- Observation: the PyPI distribution `hecate` is unrelated to `leynos/hecate`.
-  Evidence: `https://pypi.org/pypi/hecate/json` returns David MacIver's ncurses
-  CLI tester. Impact: hecate must be referenced only by pinned git URL;
-  bare-name installs are a foot-gun the ADR must warn against.
-- Observation: the project targets Python >=3.14, but
-  `.github/workflows/ci.yml` (line 21) and `.github/workflows/release.yml` (line
-  27) erroneously pin `python-version: '3.13'`. Evidence: `pyproject.toml`
-  `requires-python = ">=3.14"` versus the two workflow pins. Impact: both
-  workflows must be corrected to `3.14` so CI exercises the supported
-  interpreter; this is folded into the task. (The `pyproject.toml` comment
-  about managed PyPy is the deliberate ADR-0008 Pylint-tier exception, not an
-  error.)
-- Observation: hecate requires Python >=3.14 and imports Cyclopts. Evidence:
-  hecate's `pyproject.toml`. Impact: hecate must run out-of-process as an
-  isolated `uv tool run --python 3.14` subprocess and must not be folded into
-  `make lint` (whose Pylint tier runs under PyPy per ADR-0008).
-- Observation: the technical design treats `prosidy_darn.ports` as a distinct
-  package (section 9) that domain and application import, even though section 4
-  says ports "belong to the domain or application layer". Evidence: design
-  sections 4 and 9; developers' guide line 53. Impact: the production config
-  must model a `ports` group and grant inward edges to it, or the gate becomes
-  un-greenable.
-- Observation: hecate classifies every module's direct imports (with `__init__`
-  barrel expansion) rather than building a transitive reachability graph.
-  Evidence: hecate README "Core concepts". Impact: a forbidden import in a
-  domain helper is still caught (the helper is itself scanned), so per-module
-  direct classification is sufficient for the strict layered rule; the ADR
-  records this rather than overclaiming grimp-style transitive analysis.
+- Observation: `main` had moved the pending ADR to canonical ADR-0004 and
+  amended ADR-0008. Impact: the accepted content now occupies the canonical
+  path, retains its addendum, and uses the current Pylint-on-PyPy 3.12
+  rationale rather than restoring the retired shim.
+- Observation: an unqualified `uv` environment selected Python 3.15.2, while
+  `main` intentionally rejects native-wheel tests on Python 3.15+. Evidence:
+  `test_maturin_wheel_build_summary` and its log. Impact: local gates now use
+  `UV_PYTHON=python3.14`; no source or lockfile change was made.
+- Observation: the first Python 3.14 run passed both fixture tests and reached
+  the wheel test before the 30-minute background harness stopped it. A later
+  retry stopped during Clippy's final-crate queue wait. Evidence: preserved
+  test and lint logs, no remaining processes, and an intact staged index.
+  Impact: retries reused caches and completed; timeouts were not reported as
+  test failures.
+- Observation: the historical direct-pytest helper initially skipped when
+  `HECATE_REF` was absent. Impact: the targeted runner derives the Makefile pin
+  and rejects skips; the branch's later helper change adds that fallback to the
+  test itself.
+- Observation: current spelling and formatting gates rejected historical
+  `Artifacts` and `finalises` forms. Impact: the integrated plan uses
+  `Artefacts` and `finalizes`, with formatter-only reflow reviewed separately.
+- Observation: clean and dirty fixture TOML files are byte-identical. CodeGraph
+  import inspection confirmed clean domain-to-ports and adapter-to-domain
+  edges, and dirty adapter/external violations. Impact: the positive and
+  negative fixtures have concrete non-vacuity witnesses.
+- Observation: CodeGraph did not expose Makefile symbols or CI YAML. Impact:
+  conflict review used Git stages and complete files for those boundaries; no
+  semantic claim was inferred from an unsupported lookup.
+- Observation: the evidence rewrite was too large for automatic range-diff
+  pairing. Impact: `9b00cc7 -> db36e83` is recorded manually and supported by a
+  byte-identical reviewed-patch comparison; it is not a dropped commit.
+- Historical discoveries remain valid: Hecate scans direct static imports with
+  resolvable barrel expansion rather than proving transitive reachability;
+  `ports` must be modelled explicitly; JSON `importer`/`imported` fields are
+  more stable than prose and paths; and fixture imports must satisfy Ruff and
+  `ty`.
 
 ## Decision log
 
-- Decision: Treat 1.1.3 as a decision-finalization task that also adds a durable
-  demonstration, not documentation only. Rationale: the roadmap success
-  criterion ("can fail a boundary violation in a minimal fixture") is
-  executable, and ADR-0006 already scopes import-boundary checks into Phase 1
-  tests. Documentation only would push the sole proof of tool selection to
-  1.2.3. Date/Author: 2026-06-09 / Claude (planning).
-- Decision: Select `leynos/hecate` as the v1 primary import-boundary fitness
-  function, with `import-linter` 2.11 named as the vetted fallback. Rationale:
-  the roadmap points to hecate; it is the df12 house tool purpose-built for the
-  hexagonal-group model, models the composition-root exception through
-  `ignore_imports`, expands barrels, emits JSON, runs natively on Python 3.14,
-  and aligns with the existing pinned-git-ref tooling pattern. The supply-chain
-  and bus-factor risks are accepted and made reversible by naming a capability-
-  equivalent PyPI fallback behind a stable seam. Date/Author: 2026-06-09 /
-  Claude (planning).
-- Decision: Install hecate out-of-process via a pinned git reference invoked by
-  `uv tool run`, not as a `pyproject.toml` dependency. Rationale: adding it to
-  the dev group would pull Cyclopts into the project virtual environment
-  (contradicting the boundary) and would do task 1.2.2's dependency work; the
-  established `pylint-pypy-shim` pattern keeps such tools isolated.
-  Date/Author: 2026-06-09 / Claude (planning).
-- Decision: Run hecate only as an isolated `uv tool run --python 3.14`
-  subprocess, and correct the two CI workflows that erroneously pin Python 3.13
-  to 3.14. Rationale: the project targets Python >=3.14, so the 3.13 CI pins
-  are defects; hecate is not a project dependency and imports Cyclopts, so it
-  must run isolated to keep Cyclopts out of the project environment. The Pylint
-  tier's managed PyPy (ADR-0008) is a separate, deliberate exception.
-  Date/Author: 2026-06-09 / Claude (planning).
-- Decision: Model five groups (`domain`, `ports`, `application`, `adapters`,
-  `config`) with explicit `allowed` lists, and place external prefixes in the
-  `allowed` lists of `config` and the relevant adapter groups, absent from
-  `domain`, `application`, and `ports`. Rationale: ports is a real package that
-  domain and application import, and externals such as Cyclopts are
-  legitimately imported by config and the CLI adapter; a four-group or
-  "forbid-in-domain-only" model produces false positives or false negatives.
-  Date/Author: 2026-06-09 / Claude (planning).
-- Decision: Demonstrate with a self-contained, multi-case fixture and a
-  subprocess pytest test asserting JSON structured fields, proving exit 0 on a
-  clean tree and exit 1 on a dirty tree, and treating exit 2 as a harness
-  failure. Use a stand-in external prefix so the external-ban path needs no
-  real dependency. Rationale: a fail-only or text-grep test cannot catch the
-  false-green and false-positive failure modes; JSON and module-dotted
-  identifiers are determinism-safe. Date/Author: 2026-06-09 / Claude (planning).
-- Decision: Ratify a stable `check-imports` seam name and the
-  `HECATE_REF`/`HECATE_SPEC`/`HECATE` Makefile variable surface in the ADR and
-  the developers' guide now, but leave the real gate wiring to 1.2.3.
-  Rationale: declaring the seam makes the tool swappable by construction
-  without doing 1.2.3's work. Date/Author: 2026-06-09 / Claude (planning).
-- Decision: Use `pytest` documentation-contract tests plus one subprocess
-  fixture test, not `pytest-bdd`, `syrupy`, Hypothesis, CrossHair, or Verus.
-  Rationale: ADR-0006 scopes Phase 1 to documentation, link, and
-  import-boundary checks; no user behaviour, output snapshot, input invariant,
-  or proof-worthy logic is introduced. Date/Author: 2026-06-09 / Claude
-  (planning).
+- D1. Include a durable fixture demonstration in 1.1.3. Rationale: the roadmap's
+  executable success criterion cannot be established by prose alone, and
+  ADR-0006 scopes import-boundary checks into Phase 1. Date: 2026-06-09.
+- D2. Select Hecate and document Import Linter as a command-level contingency.
+  Rationale: Hecate directly models directional hexagonal groups, composition
+  exceptions, barrels, JSON, and Python 3.14. Fallback activation is not a
+  drop-in swap. Accepted 2026-06-14; qualified by review on 2026-12-09.
+- D3. Use `uv tool run --python 3.14` at Hecate commit
+  `46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12`, never a project dependency or
+  bare PyPI name. The SHA is a source pin, not a transitive lock. Date:
+  original decision 2026-06-09; scope qualified 2026-12-09.
+- D4. Model `domain`, `ports`, `application`, `adapters`, and `config` as core
+  groups, with auxiliary groups for Cyclopts, Rich, Markdown parsing, and
+  delivery. Rationale: omitting `ports` would misclassify legitimate inward
+  edges.
+- D5. Assert clean and dirty subprocess outcomes through JSON, treat exit 2 as a
+  harness failure, and use a stand-in external prefix. Rationale: positive and
+  negative controls avoid false greens without installing another framework.
+- D6. Reserve `make check-imports` and the Hecate Makefile variables for 1.2.3;
+  do not create the real gate in this task. The fixture helper does not execute
+  the Makefile `HECATE` variable, so 1.2.3 must test that seam directly.
+- D7. Use pytest documentation and subprocess integration tests, not Verus,
+  Kani, CrossHair, Hypothesis, snapshots, or a new BDD stack. Rationale:
+  ADR-0006 phase scope and no repository-owned pure kernel or generated-input
+  invariant.
+- D8. Preserve completed implementation rather than repeating it. Rationale: the
+  accepted ADR, fixtures, roadmap closure, and review evidence already existed.
+- D9. Initially deferred ADR migration and integration to an owner decision.
+  Rationale: canonical naming and current tooling required an explicit choice.
+- D10. Recorded the historical budget overage rather than widening the expired
+  allowance. Rationale: accurate measurement is the useful recovery signal.
+- D11. Initially kept the plan commit local while PR #21 was open. This was
+  superseded by the owner's explicit request to publish and replace the PR.
+- D12. Treat old two-tier/third-gate text as historical. Rationale: amended
+  ADR-0008 changes surrounding tooling, not the inward dependency rule.
+- D13. Record evidence status per invariant and retain gaps for exit 2,
+  unclassified imports, fallback equivalence, and skip visibility. Rationale:
+  helper inspection and historical 0/1 outcomes are not exhaustive proof.
+- D14. Keep Import Linter 2.11/2.12 observations as activation context only.
+  Rationale: no fallback version selection or upgrade was authorized.
+- D15. Integrate using the owner-requested rebase onto `origin/main`, replace
+  the old PR with draft `PR #216`, and publish with force-with-lease.
+  Rationale: this preserves the accepted implementation while incorporating
+  `main`'s current conventions and keeping review/recovery explicit. Date:
+  2026-12-09.
+- D16. Complete 1.1.3 through merge and apply the bounded `EP-M6` repairs.
+  Rationale: the owner approved implementation through merge on 2026-12-09;
+  hosted CI installs `ty` unpinned (1.3.0 renamed the fixture's diagnostic),
+  and CodeRabbit's pre-merge check correctly identified untested helper
+  branches. This supersedes the closure-commit zero-scope rule for those two
+  edits only; no production, dependency, or user-facing change is authorized.
+- D17. Repair the ExecPlan-assessment accuracy findings. `_violation_edges`
+  now rejects non-string `importer`/`imported` fields instead of coercing them,
+  and the probe docstring and roadmap 1.1.3 claim now state that tool
+  unavailability remains a visible skip. The follow-up assessment also required
+  the missing-config witness to assert the checker's
+  `configuration file does not exist` diagnostic and path, plus a negative case
+  proving an unrelated exit-2 error lacks that diagnostic; it also required the
+  dirty-fixture docstring to stop claiming exclusion of the allowed edge.
+  Assessment `PR216-EXECPLAN-20261210-03` found no further implementation
+  defect and required only the interface-contract wording to stop describing
+  the exit-2 and malformed-output cases as inspected only. Rationale:
+  assessments `PR216-EXECPLAN-20261210-01` through `-03` found these in scope;
+  the roadmap and fixture corrections are limited to claims this task
+  introduced. Date: 2026-12-10.
+- D18. Resolve the formal-review findings. The historical `EP-M5` force-push
+  block is labelled as evidence and a fast-forward `EP-M6` publication path is
+  documented; the developer-docs contract asserts stable identifiers and
+  commitment fragments instead of full sentences; and the bare `ty: ignore` is
+  retained because no named rule is accepted by both the CI-latest and locally
+  installed `ty` versions, while the suppression remains line-scoped and ty's
+  blanket-ignore rule is not enabled in this repository. The developer-docs
+  contract test is within `EP-M6` because the owner's completion instruction
+  and the assessment findings authorize repairing contracts this task
+  introduced. Date: 2026-12-10.
+- D19. Answer the refreshed pre-merge findings. The developer-docs module
+  docstring now states its purpose, utility, and checked contracts, and a
+  Hypothesis property test covers the arbitrary-string environment-SHA fallback
+  invariant while the named examples remain. The shared helpers then moved to
+  `tests/helpers/import_boundary.py` with unit tests in
+  `tests/test_import_boundary_helpers.py`, keeping every module under the
+  400-line limit and replacing test-only assertions with explicit `TypeError`
+  validation. Rationale: CodeRabbit's refreshed pre-merge checks required the
+  docstring and property test, and hosted CI's Pylint C0302 required the split;
+  the property test matches the repository guidance for an invariant over
+  arbitrary inputs. Date: 2026-12-10.
+- D20. Make the SHA property independent of the implementation predicate. The
+  test uses its own length-and-character-set oracle and generates near-SHA
+  values instead of excluding inputs with `GIT_SHA_PATTERN`. Rationale:
+  assessment `PR216-EXECPLAN-20261210-08` showed that sharing the predicate
+  could hide a too-permissive regression; the named valid and invalid cases
+  remain. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
-To be completed at implementation. The plan is accepted as delivered when
-ADR-0004 is accepted naming hecate primary and import-linter fallback, the
-fixture demonstration proves exit 1 on a violation and exit 0 on a clean tree,
-the contract tests lock the policy, roadmap item 1.1.3 is marked done, all
-local gates pass, CodeRabbit reports no unresolved in-scope concerns, and the
-draft pull request is open.
+The June implementation delivered the accepted decision, fixture proof, and
+maintainer documentation. The December planning review corrected stale plan
+state, made verification limits explicit, and replaced the old PR with draft
+`PR #216`. The rebase then integrated the branch with current `main` without
+retaining duplicate ADRs, restoring retired tooling, or changing packaging and
+runtime contracts.
+
+The accepted decision is now recorded at canonical ADR-0004. The branch
+includes current formatting, spelling, Skylos, Clippy, workflow, and
+native-wheel checks. The fixture's positive and negative witnesses are
+explicit, and its limitations remain visible rather than being promoted to
+production proof.
+
+The process lesson is to bind each claim to a commit and a current tree. A stale
+`DRAFT` status invites repeated work; a mutable PR number in the roadmap
+invites drift; and an external harness timeout is not a test failure. Recovery
+refs, per-stop review, and exact patch comparisons kept the rewrite auditable.
+
+The `EP-M6` phase addressed two delivery-time findings without widening scope:
+hosted CI installs `ty` unpinned and 1.3.0 renamed the fixture's diagnostic
+rule, while CodeRabbit correctly identified that the harness helpers' input and
+failure branches were untested. A version-independent `ty: ignore` keeps the
+fixture valid across tool versions, and the new unit and missing-config
+witnesses close the skip-reason and exit-2 evidence gaps. The first full lint
+run then exposed two style findings in the new tests, which were corrected
+before the gate turned green. The ExecPlan assessment then caught two accuracy
+defects that the green gates could not: `_violation_edges` coerced non-string
+fields into text, and the roadmap/probe wording implied a skip could not occur
+after a successful probe. The follow-up assessment then showed that the
+missing-config witness accepted the generic exit-2 mapping and that the
+dirty-fixture docstring claimed more than its inclusion assertion. The witness
+now asserts the checker's specific diagnostic and path, a negative case
+discriminates unrelated exit-2 errors, and the fixture documentation matches
+the contract. Strict validation and qualified claims keep the implementation
+and its documentation within what the tests actually prove. The final merge
+status and landing SHA are recorded in `Progress` and the PR execution record.
+
+Real-tree gate wiring remains 1.2.3. Unclassified imports, skip-policy changes,
+child-process deadlines, and fallback activation remain separately scoped
+follow-up work, not silent completion claims.
 
 ## Context and orientation
 
-Prosidy Darn is a Python package built on hexagonal architecture. "Hexagonal
-architecture" means the domain owns business concepts and the port protocols it
-needs, the application layer orchestrates use cases, and adapters connect the
-outside world to those ports. The "dependency rule" requires that all source
-dependencies point inward: the domain and application layers never name an
-adapter, a framework such as Cyclopts, a parser package, a renderer, a delivery
-sink, or a TTS vendor library. The composition root (`prosidy_darn.config`) is
-the one place that wires concrete adapters to ports and may therefore import
-them.
+Prosidy Darn is a Python project with a Rust extension. Domain code owns
+business concepts, application code orchestrates use cases, and adapters
+connect external systems through ports. `prosidy_darn.config` is the planned
+composition root. The real hexagonal packages do not yet exist, so this task
+demonstrates checker capability against fixtures outside the production
+namespace.
 
-An "import-boundary fitness function" is the automated CI check that holds the
-dependency rule true. This task selects that check.
+Current owning artefacts are:
 
-The current repository is at scaffold stage. `prosidy_darn/` holds only
-`__init__.py`, `_runtime.py`, and `pure.py`. The real `domain`, `application`,
-`ports`, `adapters`, and `config` packages do not exist yet; roadmap task 1.2.1
-creates them. Consequently this task cannot run the checker against the real
-tree. It records the decision, documents the production configuration shape for
-1.2.3 to commit, and proves the checker works against a throwaway fixture.
+- `docs/adrs/adr-0004-import-boundary-fitness-check.md`: accepted policy,
+  canonical and integration addenda, options, production model, and migration.
+- `tests/helpers/import_boundary.py` and
+  `tests/test_import_boundary_helpers.py`: shared checker command, SHA
+  validation, Makefile pin fallback, availability probe, JSON/failure mapping,
+  and their unit tests.
+- `tests/test_import_boundary_fitness.py`: subprocess clean, dirty, and
+  missing-config checker contracts.
+- `tests/test_developer_docs.py`: canonical ADR inventory, users-guide guard,
+  and three ADR-0004 acceptance/policy/roadmap contracts.
+- `Makefile`: current target tooling plus `HECATE_REF`, `HECATE_SPEC`, `HECATE`,
+  and `test: export HECATE_REF`.
+- `docs/prosidy-darn-technical-design.md`: §§4, 5, 8, 9, 10, 16, and 18.
+- `docs/developers-guide.md`, `docs/contents.md`, `docs/roadmap.md`, and
+  `docs/repository-layout.md`: current maintainer conventions and discovery.
+- `docs/complexity-antipatterns-and-refactoring-strategies.md`: the reuse and
+  small-change guidance that prohibits a parallel custom import classifier.
 
-The key files for this task are:
+Roadmap 1.0.1 and 1.1.1 are checked prerequisites. Roadmap 1.1.2 is checked but
+is a sibling. Roadmap 1.1.4 remains open and does not block 1.2.1. The exact
+successor edges are: 1.2.1 requires 1.1.3; 1.2.2 requires 1.1.1 and 1.2.1;
+1.2.3 requires 1.1.3 and 1.2.1; and 1.2.4 requires 1.2.1 and 1.2.2. Tasks 1.2.2
+and 1.2.3 are independent after 1.2.1.
 
-- `docs/roadmap.md`: item 1.1.3 and the sibling tasks 1.2.1, 1.2.2, and 1.2.3.
-- `docs/adrs/adr-0004-import-boundary-fitness-check.md`: the stub to finalize.
-- `docs/adrs/adr-0001-markdown-parser-boundary.md` and
-  `docs/adrs/adr-0002-tokenizer-and-semantic-scoring-policy.md`: accepted-ADR
-  templates.
-- `docs/adrs/adr-0006-test-matrix-phase-scope.md`: the warrant for a Phase 1
-  import-boundary fixture test.
-- `docs/adrs/adr-0008-two-tier-linting-architecture.md`: the pinned-git-ref tool
-  precedent and the reason the check is a distinct third gate.
-- `docs/prosidy-darn-technical-design.md`: sections 4, 5, 9, and 16 (the rule)
-  and 18 (the open decision to close).
-- `docs/developers-guide.md`: where the `HECATE_REF` pin, the `check-imports`
-  seam, and the pin-update discipline are documented.
-- `docs/contents.md`: the documentation index; add the 1.1.3 execplan entry.
-- `tests/test_developer_docs.py`: the documentation-contract test pattern.
-- `Makefile`: the `PYLINT_PYPY_SHIM_REF` pin pattern to mirror.
+The current helper contract is explicit. `hecate_ref()` in
+`tests/helpers/import_boundary.py` accepts only a 40-character lowercase
+environment SHA or reads the Makefile `?=` pin. `hecate_command()` builds an
+argument vector without a shell. `run_import_boundary_check()` requests JSON
+and fails on exit 2, malformed JSON, or a non-object payload. `EP-M6` adds unit
+witnesses for the environment, fallback, skip, parsing, exit-2-mapping, and
+non-JSON branches, plus a real missing-config exit-2 case. The 300-second
+pytest marker is a harness limit, not a subprocess deadline: `run` still has no
+`timeout=` or explicit child kill/reap handling. Probe caching is
+process-local, and cold acquisition latency was not measured.
 
-Important terms:
+Focused `uv run pytest`, `make test`, and CI's Slipcover invocation are
+different consumer paths. Focused pytest is not a CI reproduction. Task 1.2.3
+must prove that the real `make check-imports` target drives the checker rather
+than assuming that from fixture coverage.
 
-- "Group" (hecate): a named set of dotted module prefixes plus the list of group
-  names it is `allowed` to import. The first group whose prefix matches a
-  module wins, so specific prefixes precede general ones.
-- "Composition root": `prosidy_darn.config`, the only group allowed to import
-  adapters and frameworks.
-- "Stand-in external prefix": a fake top-level import name used only in the
-  fixture (for example `pretend_framework`) so the external-ban demonstration
-  needs no real dependency installed; hecate parses the import statement with
-  `ast` and never executes it.
-- "Seam": the stable `make check-imports` target name and `HECATE_*` variable
-  surface that lets the underlying tool be swapped without a documentation
-  rewrite.
+Required reading for future work is `docs/roadmap.md`, the technical design,
+`docs/developers-guide.md`, `docs/users-guide.md` (read to confirm that no
+update is needed), the complexity guide, and
+`docs/documentation-style-guide.md`. Read canonical ADR-0004, ADR-0006, and
+amended ADR-0008 under `docs/adrs/`. Completed ExecPlans are historical
+evidence, not templates to rewrite retroactively.
+
+Relevant skills used were `execplans`, `hexagonal-architecture`,
+`rust-verification`, `verus`, `codegraph-mcp`, `firecrawl-mcp`,
+`logisphere-experts`, `rebase`, `sem`, and `weave-git-merge`. Wyvern agents
+were read-only; Scrutineer ran documentation gates; conflict review and replay
+decisions stayed with the coordinating agent.
+
+### External tooling evidence
+
+Initial Firecrawl research compared Hecate, Import Linter, Tach, PyTestArch, a
+custom `ast` walker, and Ruff TID251. Hecate fit the directional group model;
+Import Linter provided a contingency; Tach was module-graph-centred; custom
+walkers duplicated maintenance; and TID251 lacked per-source direction without
+brittle carve-outs. ADR-0004 retains the comparison.
+
+On 2026-12-09, Firecrawl retrieved the README at the exact Hecate pin. It
+confirmed `hecate check`, JSON selection, and exit codes 0 (clean), 1
+(violations), and 2 (command, configuration, or package-root error). The README
+retrieval did not independently document the test's `hecate --version` probe,
+so that probe remains a consumer assumption exercised by the tests.
+
+The pinned configuration page supplied an `ignore_imports` composition example
+but did not establish unclassified-import semantics. Current Import Linter
+forbidden-contract documentation confirms `source_modules`,
+`forbidden_modules`, and root-level external packages with
+`include_external_packages = True`. Version 2.11 research and the 2.12
+release-note observation are activation context only. Oversized and obsolete
+responses were discarded as evidence.
+
+## Conformance basis
+
+No Terms of Reference artefact was identified; none is invented. The current
+upstream target is `origin/main` at `d57d551`. The rebase's historical boundary
+and head were `28afd9f` and `914c00e`; the replayed head before this closure
+edit was `99b0bbe`. The final head is the commit containing this revision and
+is verified through `PR #216` after publication.
+
+Governing artefacts are:
+
+- `docs/roadmap.md` items 1.0.1, 1.1.1, 1.1.3, and 1.2.1-1.2.4.
+- `docs/prosidy-darn-technical-design.md` §§4, 5, 8, 9, 10, 16, and 18.
+- Canonical `docs/adrs/adr-0004-import-boundary-fitness-check.md`,
+  `docs/adrs/adr-0006-test-matrix-phase-scope.md`, and amended
+  `docs/adrs/adr-0008-two-tier-linting-architecture.md`.
+- `docs/documentation-style-guide.md`, `docs/developers-guide.md`,
+  `docs/repository-layout.md`, and `AGENTS.md` quality/file-size rules.
+- The `execplans`, `hexagonal-architecture`, `rebase`, `sem`, and
+  `weave-git-merge` skill contracts used for integration and review.
+
+Traced requirements and gaps are:
+
+- `REQ-TOOL`: select a source-pinned, CI-capable checker and documented
+  contingency. Discharged by `EP-M1` and canonical ADR-0004.
+- `REQ-INWARD`: prevent domain, application, and ports from importing adapter or
+  framework infrastructure while allowing composition. `EP-M1` discharges the
+  policy; the fixture executes domain negative controls only. Application,
+  ports, composition, and production prefixes remain `GAP-REAL-TREE` for 1.2.3.
+- `REQ-FIXTURE`: demonstrate allowed and forbidden outcomes. `EP-M2` and the
+  replay gates supply execution; current import and identical-config evidence
+  make the named witnesses non-vacuous.
+- `REQ-DOCS`: align roadmap, design, guide, and index without changing user
+  behaviour. Discharged by `EP-M3` and the `EP-M5` integration.
+- `REQ-PHASED-VERIFICATION`: keep Phase 1 verification proportionate under
+  ADR-0006. Discharged by `EP-M2` and the formal-verification decision below.
+- `GAP-BASE`: reconcile canonical naming and later target tooling. Discharged by
+  `EP-M5`, its conflict resolutions, target-only audit, and final gates.
+- `GAP-REAL-TREE`: prove production configuration and actionable CI failure
+  after 1.2.1. Deferred to 1.2.3.
+- `GAP-SKIP-VISIBILITY`: fresh fixture proof must record the resolved pin and
+  reject skips; `EP-M6` adds a unit witness for the computed skip reason, and
+  the roadmap 1.1.3 claim now states that tool unavailability remains a visible
+  skip. Discharge the fresh-evidence requirement each time evidence is
+  collected.
+- `GAP-EXIT2-WITNESS`: `EP-M6` executes the missing-config exit-2 path against
+  the pinned checker. Malformed and non-object JSON remain unit-tested through
+  a faked subprocess result, not a real CLI witness.
+- `GAP-UNCLASSIFIED-IMPORTS`: only explicitly or synthetically classified
+  endpoints are admitted by the model. Task 1.2.3 must probe every production
+  external prefix.
+- `GAP-FALLBACK-EQUIVALENCE`: Import Linter activation needs directed contracts,
+  configuration/diagnostic migration, and differential clean/dirty evidence.
+
+Trace links:
+
+```plaintext
+ROADMAP-1.0.1 -> stable canonical ADR location
+  -> tests/test_developer_docs.py::test_all_adr_locations_exist
+ROADMAP-1.1.3 + TDD-4/5/9/16 -> REQ-TOOL -> EP-M1
+  -> tests/test_developer_docs.py::test_import_boundary_adr_is_accepted
+  -> tests/test_developer_docs.py::test_import_boundary_adr_defines_hecate_decision
+ROADMAP-1.1.1 + TDD-10 -> REQ-INWARD -> EP-M1
+  -> ADR-0004 production allowed lists and auxiliary external groups
+ROADMAP-1.1.3 -> REQ-FIXTURE -> EP-M2
+  -> tests/test_import_boundary_fitness.py::test_clean_tree_passes_import_boundary_check
+  -> tests/test_import_boundary_fitness.py::test_dirty_tree_fails_import_boundary_check
+  -> clean import witnesses and identical clean/dirty TOML
+ADR-0006 -> REQ-PHASED-VERIFICATION -> EP-M2/EP-M3
+  -> focused pytest evidence and repository gates
+TDD-18 + ROADMAP-1.1.3 -> REQ-DOCS -> EP-M3/EP-M5
+  -> tests/test_developer_docs.py::test_import_boundary_adr_roadmap_item_is_closed
+GAP-BASE -> owner-requested rebase -> EP-M5
+  -> nine reviewed conflict stops + target-only audit + final full gates
+GAP-REAL-TREE -> ROADMAP-1.2.3 -> future production-gate evidence
+GAP-SKIP-VISIBILITY -> direct pytest -rs with both tests PASSED and pin recorded
+  -> EP-M6 skip-reason unit witness
+GAP-EXIT2-WITNESS -> EP-M6 missing-config behavioural test (real exit 2)
+  -> EP-M6 faked-subprocess non-JSON mapping unit tests
+GAP-UNCLASSIFIED-IMPORTS -> 1.2.3 external-prefix classification probes
+GAP-FALLBACK-EQUIVALENCE -> future directed-contract and differential evidence
+```
+
+At each future milestone, verify that requirements and traces remain current,
+the accepted dependency rule is unchanged, and no unapproved interface,
+dependency, trust boundary, or persisted format appears. A falsified assumption
+requires a recorded deviation and explicit approval, not silent replanning.
+
+## Verification plan
+
+No new production behaviour, executable helper, or formal proof artefact is
+introduced by the plan-closure edit. The invariants and lemma below are proof
+sketches and integration obligations, not claims of formal verification. The
+original implementation used Red-Green-Refactor; missing historical transcripts
+are not reconstructed.
+
+### Abstract model
+
+Let `M` be scanned Python modules and `X` external import prefixes. A modelled
+import is an edge `(importer, imported)` in `M × (M ∪ X)` after Hecate's
+statically resolvable barrel expansion. Ordered prefixes classify each admitted
+endpoint into a core group (`domain`, `ports`, `application`, `adapters`,
+`config`) or an auxiliary external group. Each group declares an `allowed`
+relation.
+
+`PRECONDITION-CLASSIFICATION`: every material endpoint must have a known
+explicit or documented synthetic group. Current evidence does not prove that
+every possible external import is classified, so unknown behaviour remains
+`GAP-UNCLASSIFIED-IMPORTS`, not an implicit allow or deny. The accepted
+production configuration has no `ignore_imports` exemptions. Any future
+exemption set must be explicit and constrained to composition or adapter
+sources.
+
+Fixture roots and configuration must exist and be readable. Configuration
+errors are neither clean results nor valid violations. Dynamic imports and
+production packages are outside the fixture model until separately approved
+work supplies those witnesses.
+
+The representation relation maps JSON string fields `importer` and `imported`
+to an edge, `ok` to a Boolean, and `violations` to a list of objects.
+Unasserted JSON fields are outside the consumer contract. The observed process
+status is `uv`'s propagated status after a successful probe; a later `uv`
+failure is not independently distinguished from Hecate exit 2.
+
+The finite observable contract is:
+
+- clean fixture: exit 0, `ok is True`, and `violations == []`;
+- dirty fixture: exit 1, `ok is False`, and both expected edges in the violation
+  set;
+- missing configuration: exit 2 in `EP-M6`, executed against the pinned checker
+  and mapped to the harness-failure message;
+- malformed or non-object JSON: intended harness failure, exercised in `EP-M6`
+  through a faked subprocess result rather than a real CLI input;
+- unavailable tool: existing skip behaviour, which must never be mistaken for
+  execution.
+
+### Invariants and lemmas
+
+- `INV-DIRECTION` (policy inspected; domain cases executed): every admitted edge
+  from `domain`, `application`, or `ports` must be allowed by ADR-0004. The
+  dirty fixture proves domain-to-adapter and domain-external rejection only.
+  Application and ports violations are deferred.
+- `INV-COMPOSITION` (design inspection; execution deferred): allowing `config`
+  or a relevant adapter to import infrastructure must not grant that permission
+  inward. Separate allow-lists support the design, but no executable
+  composition witness exists yet.
+- `INV-EXIT-0-1` (executed in replay gates): clean yields `(0, true, [])`; dirty
+  yields `(1, false, V)` with both expected edges in `V`. Fresh evidence
+  requires `PASSED`, not skipped, tests.
+- `INV-EXIT-2` (executed in `EP-M6`): a missing configuration file produces
+  exit 2, and `run_import_boundary_check` fails with a message naming the
+  missing path and the checker's `configuration file does not exist`
+  diagnostic. An unrelated exit-2 result lacks that diagnostic, distinguishing
+  the real witness from the generic mapping. Malformed and non-object JSON are
+  unit-tested through a faked subprocess result and remain consumer-contract
+  checks.
+- `INV-HELPER-INPUTS` (executed in `EP-M6`): `hecate_ref` returns an
+  environment SHA only when it is 40 lowercase hex characters, otherwise falls
+  back to the Makefile pin, and returns `None` without a valid pin;
+  `require_hecate` skips with the computed reason; `violation_edges` rejects
+  malformed payloads, including non-string `importer` and `imported` fields.
+- `INV-SHA-PROPERTY` (executed in `EP-M6`): for generated text that is not a
+  40-character lowercase hexadecimal SHA, `hecate_ref` returns the Makefile
+  pin. The test decides invalidity with an independent length-and-character-set
+  predicate and generates near-SHA values (40 characters containing a non-hex
+  character), so a too-permissive implementation pattern cannot discard the
+  failing input. The named examples remain as the finite contract witnesses.
+- `INV-DIAGNOSTIC-WITNESS` (executed): the dirty result names both module-dotted
+  edges. Extra violations are allowed, so the claim is inclusion, not exact
+  cardinality.
+- `INV-INTEGRATION` (current rebase): target-only paths remain byte-identical,
+  the accepted ADR occupies only its canonical path, all ten replayed commits
+  are accounted for, and no conflict/rebase state remains.
+- `INV-SCOPE` (closure commit): the working tree, index, untracked set, and
+  commit contain no change other than this ExecPlan after the replayed
+  implementation.
+- `L-FIXTURE-DISCRIMINATION` (finite integration argument): the clean fixture
+  contains domain-to-ports and adapter-to-domain imports, the dirty fixture
+  contains both forbidden imports, and their TOML files are identical. Together
+  with executed 0/1 results, these witnesses establish discrimination of the
+  roadmap's named cases, not general parser or production correctness.
+
+No additional semantic lemma is needed. No result claims Hecate internals,
+transitive reachability, dynamic imports, or the real production configuration
+are proved by this fixture.
+
+### Axioms (trusted, not verified here)
+
+- `AXIOM-HECATE`: the pinned Hecate revision implements its documented CLI,
+  admitted group matching, JSON fields, and 0/1/2 exit contract. The repository
+  tests the consumer boundary, not Hecate internals or arbitrary unclassified
+  inputs.
+- `AXIOM-UV`: `uv tool run --from git+https://...@<full-sha>` resolves pinned
+  source in an isolated Python 3.14 environment and normally propagates status.
+  It does not lock transitive dependencies or distinguish every later `uv`
+  failure from Hecate exit 2.
+- `AXIOM-PROBE`: `hecate --version` is the consumer's availability probe. Fresh
+  execution, rather than the README alone, establishes that assumption.
+- `AXIOM-TOML`: identical fixture TOML is interpreted using Hecate's documented
+  schema. Unknown and unclassified cases remain explicit gaps.
+- `AXIOM-PYTEST`: pytest reports failures and skips accurately, but a skip can
+  leave a successful process exit. Evidence therefore uses `-rs`, explicit
+  `PASSED` observations, and a skip-rejecting log check.
+- `AXIOM-PLATFORM`: host and CI supply the interpreter, network or cache access,
+  subprocess support, and compiler admission. Timeout and unavailability are
+  not boundary violations.
+- `AXIOM-EXTERNAL-FALLBACK`: Import Linter supports first-party source modules
+  and root-level external forbidden modules when enabled. That does not
+  establish the same directed relation, diagnostics, or analysis semantics as
+  Hecate.
+
+### Methods per obligation
+
+`INV-DIRECTION` uses policy inspection and the dirty fixture. ADR-0004's
+production configuration and `tests/fixtures/import_boundary/dirty/` are the
+artefacts. The two domain edges are material negative controls. Application,
+ports, unclassified imports, and production prefixes remain deferred.
+
+`INV-COMPOSITION` receives design inspection only. Task 1.2.3 must add a real
+composition-path consumer test before claiming production execution.
+
+`INV-EXIT-0-1` and `INV-DIAGNOSTIC-WITNESS` use real Hecate subprocess
+integration. Clean rejects false violations; dirty rejects false clean outcomes
+and missing diagnostics. Fresh evidence requires the provenance-safe command
+below, two `PASSED` tests, no `SKIPPED`, and the resolved pin recorded.
+
+`INV-EXIT-2` and `INV-HELPER-INPUTS` use focused pytest witnesses added in
+`EP-M6`. The missing-config test in `tests/test_import_boundary_fitness.py`
+invokes the real pinned checker and asserts the harness-failure message names
+the missing path and the checker's specific diagnostic, so it fails for its
+intended reason. A faked unrelated exit-2 result proves that the diagnostic
+assertion discriminates the real witness from the generic mapping. The
+malformed-JSON, non-object, non-string-field, exit-2-mapping, and helper-input
+cases in `tests/test_import_boundary_helpers.py` use a faked `run` or
+monkeypatched helper-module state; they prove the consumer contract, not
+Hecate's parser. The proposed BDD scenario remains unimplemented and is not
+claimed as evidence.
+
+`L-FIXTURE-DISCRIMINATION` combines executed test outcomes with current
+CodeGraph import evidence and the identical-TOML Git comparison. Repeat all
+three after any fixture edit.
+
+`INV-INTEGRATION` uses recovery refs, per-stop review, exact staged/recorded
+patch comparisons, target-only comparison, range diff, semantic diff, and final
+full repository gates. Every automatic range-diff omission must have a manual
+mapping and content evidence, as the evidence rewrite does.
+
+`INV-SCOPE` uses working-tree, index, untracked, and commit-path controls. Any
+unexpected path or state-changing gate stops delivery.
+
+Historical Red-Green-Refactor evidence is summarized, not replayed. Red covered
+missing ADR and fixture behaviour; green added the accepted ADR and passing
+fixtures; review fixes were followed by focused and full gates. Exact missing
+historical counts and an unabridged CI command are not invented.
+
+### Formal verification decision
+
+Verus is not warranted. This task adds no Rust logic, repository-owned pure
+import classifier, unbounded algebraic property, or contractual business rule
+requiring deductive proof. The boundary is an external CLI and fixture
+configuration, where executable integration tests are the appropriate evidence.
+Verus would verify a mirror rather than Hecate's parser and would add a
+production bridge without additional assurance about the external tool.
+
+Kani and CrossHair are unnecessary for this finite subprocess contract.
+Hypothesis now covers the one arbitrary-input invariant: for generated text
+that is not a 40-character lowercase hexadecimal SHA, `hecate_ref` falls back
+to the Makefile pin. The property uses an independent invalidity predicate and
+near-SHA generation, so the implementation's own pattern is not the oracle.
+That is a small predicate property, not a classifier model, and does not
+justify Verus, Kani, or CrossHair. A broader property suite would matter if the
+repository later owned a general import classifier or generated configuration
+transformation. Rust `rstest`, `googletest`, `pretty_assertions`, and `insta`
+do not apply because no Rust code changes. Syrupy snapshots are unnecessary
+because no output format changes; structured JSON assertions avoid path and
+diagnostic churn. No `make verus` milestone is added.
+
+### Suggested BDD features
+
+No behavioural test or `pytest-bdd` dependency is added here. ADR-0006 defers
+BDD until the applicable product surface and dependency work exist. Existing
+pytest subprocess tests remain the executable evidence for the checker consumer
+boundary.
+
+If task 1.2.3 adopts BDD, the proposed feature path is
+`tests/features/import_boundary_fitness.feature`, with bindings specifically in
+`tests/test_import_boundary_fitness.py`. Keep it synchronized with
+`INV-EXIT-0-1`, `INV-EXIT-2`, and `INV-DIAGNOSTIC-WITNESS`:
+
+```gherkin
+Feature: Import-boundary fitness
+  Scenario: Reject forbidden domain imports
+    Given the dirty fixture contains domain-to-adapter and domain-to-external imports
+    When the selected checker runs with JSON output
+    Then the checker exits 1 and "ok" is false
+    And the diagnostics name both forbidden edges
+
+  Scenario: Accept populated allowed-edge fixtures
+    Given the clean fixture contains domain-to-ports and adapter-to-domain imports
+    And its checker configuration is identical to the dirty fixture configuration
+    When the selected checker runs with JSON output
+    Then the checker exits 0 and "ok" is true
+    And the violation list is empty
+
+  Scenario: Reject an invalid checker configuration
+    Given a malformed import-boundary configuration
+    When the selected checker runs with JSON output
+    Then the harness records exit 2 as a configuration error rather than a violation
+```
+
+These scenarios are proposed, not authorized. If adopted, bind and collect them
+from `tests/test_import_boundary_fitness.py`, then run
+`uv run pytest tests/test_import_boundary_fitness.py -v -rs`; expect every
+scenario to pass with none skipped. An unbound feature file is not evidence.
 
 ## Plan of work
 
-Milestone 1 prepares the branch and confirms the baseline. Confirm the current
-branch and, if it is not already
-`1-1-3-record-import-boundary-enforcement-decision`, rename it with
-`git branch -m`. Re-resolve hecate's HEAD commit SHA with
-`git ls-remote https://github.com/leynos/hecate.git HEAD` and record the full
-SHA to pin. Read the roadmap, the ADR-0004 stub, ADR-0001, ADR-0002, ADR-0006,
-ADR-0008, the technical design sections named above, the developers' guide, the
-documentation-contract tests, and the Makefile.
+`EP-M1` through `EP-M4` are historical plateaus. Do not repeat them. `EP-M5`
+records the owner-requested rebase and final validation. Production wiring
+remains 1.2.3, not an implied next action.
 
-Milestone 2 adds failing documentation-contract tests first. Extend
-`tests/test_developer_docs.py` with tests that prove roadmap item 1.1.3 cannot
-be closed unless ADR-0004 is accepted and states the chosen policy. The tests
-should check for these observable facts:
+### `EP-M1` Record and ratify the decision (historical)
 
-- ADR-0004 exists and is accepted (status section contains "## Status" and
-  "Accepted on ").
-- ADR-0004 names hecate as the v1 import-boundary fitness function, installed
-  via a pinned git reference and run out-of-process through `uv tool run`.
-- ADR-0004 names `import-linter` as the vetted fallback behind a stable
-  `check-imports` seam.
-- ADR-0004 states that the checker is never added to `pyproject.toml` and is
-  never referenced by bare name because the PyPI `hecate` is an unrelated
-  package.
-- ADR-0004 states the five-group production model and that `domain`,
-  `application`, and `ports` may not import adapters, Cyclopts, Rich, the
-  parser package, renderers, or delivery code, while `config` may.
-- ADR-0004 records hecate's exit-code contract (0 clean, 1 violations, 2
-  configuration or input error), distinct from the application CLI taxonomy.
-- The roadmap item for 1.1.3 is marked done only when ADR-0004 is accepted.
+Assigned `REQ-TOOL`, `REQ-INWARD`, and policy documentation. The ADR was
+completed with Hecate primary, Import Linter contingency, source-SHA isolation,
+five core groups, auxiliary external groups, and exit semantics. Documentation
+contracts were added with the ADR changes under Red-Green-Refactor.
 
-Run the focused test and confirm it fails for the expected reason before
-editing the ADR.
+Acceptance evidence `E1`: `uv run pytest tests/test_developer_docs.py -v`
+reports the ADR acceptance and policy tests passing. Historical June result:
+passed; the integrated replay repeats the focused contract checks.
 
-Milestone 3 adds the failing fixture demonstration test. Create
-`tests/fixtures/import_boundary/` containing a clean tree and a dirty tree,
-plus a fixture-local hecate configuration file, and
-`tests/test_import_boundary_fitness.py` that shells out to hecate over each
-tree. The fixture trees model the real five-group shape with throwaway package
-names so the config exercises the same rule classes the production config will:
+Conformance check: the decision agrees with design §§4, 5, 9, and 16; no
+runtime interface or project dependency is added.
 
-- the clean tree contains a `domain` module importing a `ports` module, and an
-  `adapters` module importing a `domain` IR-style module; both edges are
-  allowed, so hecate must exit 0 with no violations;
-- the dirty tree contains a `domain` module importing an `adapters` module (a
-  forbidden first-party edge) and a `domain` module importing a stand-in
-  external prefix classified into an infrastructure group (a forbidden external
-  edge); so hecate must exit 1 and name both offending edges in its JSON output.
+Recovery: new contradictory evidence requires an ADR addendum or new plan, not
+rewriting the accepted rationale silently.
 
-The test invokes hecate as a subprocess via:
+Remaining gap: production-tree correctness is deferred to 1.2.3.
 
-```console
-uv tool run --python 3.14 --from '<HECATE_SPEC>' \
-  hecate check --config <fixture config> --format json
-```
+Compatibility decision: none.
 
-reading the pinned reference from the `HECATE_REF` environment variable
-exported by `make test`. It asserts exit 0 and an empty violation list on the
-clean tree, and exit 1 with the specific offending module-dotted edges on the
-dirty tree. It treats exit 2 (configuration or input error) as a harness
-failure, not a pass. If `uv tool run` cannot fetch or resolve the tool (a
-confirmed network or ref-availability error, distinct from a contract result),
-the test skips with a clear reason; otherwise it asserts. Confirm the test
-fails (or skips with an explanatory message) before the Makefile pin exists.
+### `EP-M2` Prove clean and dirty fixture behaviour (historical)
 
-Milestone 4 adds the Makefile tool reference. Add `HECATE_REF` (the full pinned
-SHA), `HECATE_SPEC` (`git+https://github.com/leynos/hecate.git@$(HECATE_REF)`),
-and `HECATE`
-(`$(UV_ENV) uv tool run --python 3.14 --from '$(HECATE_SPEC)' hecate`) near the
-`PYLINT_PYPY_SHIM_REF` block, with a comment warning that hecate is
-git-ref-only and must never be referenced by bare name. Export `HECATE_REF` to
-the `test` target so the fixture test can read it. Do not add a `check-imports`
-target to `lint` or `all`; the real gate is task 1.2.3. Run the fixture test
-through `make test` and confirm it now passes (or skips only on confirmed
-unavailability).
+Assigned `REQ-FIXTURE` and `REQ-PHASED-VERIFICATION`. The implementation added
+the Makefile source pin, clean/dirty fixture trees and TOML, and subprocess
+tests. Later fixes added direct-pytest/CI pin derivation and environment-SHA
+validation.
 
-Milestone 5 finalizes ADR-0004. Replace the "Pending" outcome with "Accepted on
-`YYYY-MM-DD`". Keep the existing context and decision-driver material and add
-the sections the style guide requires: a decided options table comparing
-hecate, import-linter, tach, PyTestArch or custom `ast`, and Ruff `banned-api`
-across the project's concrete requirements (first-party ban, external ban,
-composition-root exception, JSON output, Python 3.14, barrel handling,
-supply-chain cost); the decision outcome; the documented production
-`[tool.hecate]` five-group config block; goals and non-goals; a migration plan;
-known risks and limitations (supply chain and bus factor, PyPI name collision,
-interpreter isolation, static-`ast` blind spot, the `TYPE_CHECKING`-import
-policy determined against a fixture during implementation, and the
-fixture-proves-capability-not-production- correctness caveat); and the
-architectural rationale. State that the seam is `make check-imports` and that
-wiring against the real tree is task 1.2.3, and that import-linter is the
-reversible escape hatch. Capture the one-shot demonstration command and its
-exit-1 output in the Artefacts section of this plan.
+Acceptance evidence `E2`: the focused provenance-safe command reports both tests
+`PASSED`, none skipped, and the resolved source pin. Historical June tests
+passed; rebase replay gates execute the same tests. The current read-only
+import and TOML checks provide non-vacuity evidence.
 
-Milestone 6 aligns surrounding documentation. Update
-`docs/prosidy-darn-technical-design.md` section 18 to remove the
-import-boundary open-decision bullet and record the ADR-0004 outcome alongside
-ADR-0001 and ADR-0002. Update `docs/developers-guide.md` to document the
-`HECATE_REF` pin and its update discipline (a reviewed change like
-`PYLINT_PYPY_SHIM_REF`), the future `check-imports` seam, the bare-name
-prohibition, and that the architecture-fitness check is a distinct third gate
-that must not be folded into `make lint`. Add the 1.1.3 execplan entry to
-`docs/contents.md`. Touch `docs/users-guide.md` only if a user-visible
-statement needs correcting.
+Conformance check: no real package or real-source gate is created. Exit 2 is an
+inspected harness-failure branch, not an executed case.
 
-Milestone 6a corrects the erroneous CI Python pins. The project targets Python
->=3.14, but `.github/workflows/ci.yml` (line 21) and
-`.github/workflows/release.yml` (line 27) pin `python-version: '3.13'`. Change
-both to `'3.14'` so CI and release workflows exercise the supported
-interpreter. This is an unambiguous correctness fix surfaced during review;
-keep it to the two one-line pin changes and do not otherwise alter the
-workflows.
+Recovery: tool unavailability must remain a visible skip and is not fresh
+proof. Never bypass the fixture with a bare package install.
 
-Milestone 7 updates task tracking. Mark item 1.1.3 in `docs/roadmap.md` done
-only after ADR-0004 is accepted, the fixture demonstration passes, and the
-contract tests pass. Do not mark 1.2.1, 1.2.2, or 1.2.3 done.
+Remaining gaps: production configuration, dynamic imports, exact violation
+cardinality, and stricter skip/pin-validation policy.
 
-Milestone 8 validates the change. Run formatting checks, Markdown linting,
-Mermaid validation, type checking, linting, and tests sequentially with `tee`
-logs under `/tmp`. Do not run gates in parallel. If a gate fails, inspect the
-full log and make focused fixes.
+Compatibility decision: none; tests and tool variables are internal.
 
-Milestone 9 runs CodeRabbit review. Run `coderabbit review --agent` after the
-local gates pass. Address every actionable in-scope concern. If CodeRabbit asks
-for adapter code, package-layout creation, or dependency additions, record the
-concern in the Decision Log and escalate instead of expanding scope.
+### `EP-M3` Align documentation and close the task (historical)
 
-Milestone 10 commits and opens the draft pull request. Use the `commit-message`
-skill's file-based workflow. Push the branch with upstream tracking. Open a
-draft pull request whose title includes `(1.1.3)`, whose summary mentions this
-ExecPlan, and whose `## References` section includes the Lody session URL
-derived from `echo ${LODY_SESSION_ID}`.
+Assigned `REQ-DOCS`. The design, developers' guide, contents index, and roadmap
+were aligned, and the original implementation gates and CodeRabbit reviews were
+recorded before PR delivery.
+
+Acceptance evidence `E3`: June implementation records show `make check-fmt`,
+`make markdownlint`, `make nixie`, `make typecheck`, `make lint`, and
+`make test` passing. `make fmt` also passed. These are historical results;
+`EP-M5` collects fresh integrated evidence.
+
+Conformance check: roadmap 1.1.3 is checked, 1.2.x remains open, and the users'
+guide needs no update.
+
+Recovery: missing historical logs are a limitation, not a failure to hide.
+Collect fresh evidence when an approved change requires it.
+
+Remaining gap at that plateau: integration with the evolving base. `EP-M5`
+discharges it.
+
+Compatibility decision: none.
+
+### `EP-M4` Reconcile the plan and replace the review vehicle (historical)
+
+The planning revision completed Wyvern reconnaissance and a six-expert review,
+added conformance and verification contracts, and corrected stale plan status.
+It then published `914c00e`, closed PR #21 as superseded, and opened draft
+`PR #216` with the whole-branch walkthrough and current limitations.
+
+Acceptance evidence `E4`: the planning commit contained only the ExecPlan;
+formatting, Markdown, Nixie, whitespace, and scope checks passed. `PR #216` was
+verified as draft with the expected head, branch-linked plan, session
+reference, and validation section.
+
+Conformance check: no repeated implementation or duplicate PR was presented as
+approved. The old PR received a superseded-by-#216 comment.
+
+Recovery: local recovery material and the original remote head were preserved
+before the later rebase.
+
+Remaining gap at that plateau: rebase onto current `main`, addressed by `EP-M5`.
+
+Compatibility decision: none.
+
+### `EP-M5` Rebase and validate the integrated branch (current)
+
+Assigned `GAP-BASE`, `REQ-DOCS`, `INV-INTEGRATION`, and final fresh evidence for
+`REQ-FIXTURE`. Fetch the PR target, establish the ten-commit range, and
+preserve recovery refs/patches. Replay on a detached candidate with `zdiff3`
+and the command-scoped Git text driver. Stop for each conflict and review stop.
+
+Nine conflicts were resolved by explicit review. The Makefile retained all
+target improvements and added Hecate only. Canonical ADR content, guide,
+design, roadmap, contents, tests, and plan were reconciled without duplicate
+decision sources. Formatting and spelling corrections were kept separate from
+semantic intent in the operation receipt.
+
+Acceptance evidence `E5`:
+
+- the ledger contains all ten replayed commits;
+- the recorded patches match the reviewed staged resolutions;
+- target-only paths are byte-identical after the explicit ADR rename mapping;
+- range diff and the manual evidence-rewrite mapping account for every commit;
+- `make check-fmt`, `make test`, `make typecheck`, and `make lint` pass on the
+  final integrated tree, with Markdown lint, Nixie, and `git diff --check`;
+- the plan-closure commit contains only this ExecPlan;
+- force-with-lease publishes the final head and the PR records the new evidence.
+
+Conformance check: canonical ADR-0004 is accepted, current target improvements
+remain, no new interface/dependency/trust boundary appears, and all deferred
+gaps remain linked. Any new semantic deviation would block publication.
+
+Recovery: use the named recovery refs and operation receipt before publication.
+After publication, make corrections with new commits rather than another reset
+or unapproved force-push.
+
+Remaining gaps: real-tree wiring and the explicitly listed verification
+hardening/fallback work. No compatibility machinery is needed.
+
+### `EP-M6` Complete review hardening and deliver (current)
+
+Assigned `REQ-FIXTURE`, `GAP-SKIP-VISIBILITY`, `GAP-EXIT2-WITNESS`, and final
+delivery. The owner approved this bounded phase on 2026-12-09.
+
+- Replace the fixture's version-specific `ty: ignore[unresolved-import]` with a
+  version-independent `ty: ignore`. Hosted CI installs `ty` unpinned; 1.3.0
+  renamed the diagnostic to `import-not-found`, while 0.0.82 rejects that name
+  and uses `unresolved-import`. The bare form is the only spelling accepted by
+  both. ty's `blanket-ignore-comment` rule is default-`ignore`, and this
+  repository enables no ty rule configuration.
+- Add shared helper functions in `tests/helpers/import_boundary.py` and unit
+  tests in `tests/test_import_boundary_helpers.py` for `hecate_ref` environment
+  precedence, invalid-value fallback, and missing-pin `None`; a
+  `require_hecate` skip-reason witness; `violation_edges` parsing and
+  malformed-payload rejection; and `run_import_boundary_check` exit-2 and
+  non-JSON mapping. The split keeps every file under the 400-line limit.
+- Add a behavioural missing-config test that exercises the pinned checker's real
+  exit-2 path instead of only inspecting the branch.
+- Correct the PR description's test-coverage claims and record the new
+  evidence.
+- Rerun every applicable repository gate, publish, clear hosted CI and the
+  CodeRabbit pre-merge row, complete the ExecPlan assessment, mark the PR
+  ready, and squash-merge when authorized.
+
+Acceptance evidence `E6`:
+
+- `UV_PYTHON=python3.14 make typecheck` and the unpinned-CI-equivalent
+  `ty==1.3.0` check both pass on the integrated tree;
+- the focused fixture run reports every test `PASSED`, including the real
+  missing-config exit-2 witness, with no `SKIPPED` line when the checker is
+  available;
+- `make check-fmt`, `make test`, `make typecheck`, `make lint`,
+  `make lint-rust`, `make markdownlint`, `make spelling`, `make nixie`,
+  `make test-workflow-contracts`, and `git diff --check` pass;
+- CodeScene's local delta reports no new issue, or its absence is reported as a
+  limitation rather than a pass;
+- hosted `lint-test` is green for the final head and the pre-merge row has a
+  CodeRabbit-confirmed disposition;
+- the ExecPlan completeness assessment is clear for the approved revision, and
+  the proof assessment is recorded `not applicable`;
+- the PR is ready and squash-merged at the accepted head, with the landing SHA
+  verified.
+
+Conformance check: the changes are test, fixture, contract-test, and
+documentation corrections; no runtime, dependency, workflow, public API, or
+user-facing behaviour changes.
+
+Recovery: an unexpected gate or review finding stops the phase and is recorded;
+do not widen scope into 1.2.x work without new approval.
+
+## Milestones and plateaus
+
+`EP-M1` through `EP-M4` are coherent historical states. `EP-M5` is coherent
+only when the final commit is reviewed, every required gate passes, and the
+branch is published with the recorded lease. The original branch remains
+recoverable through named refs until that acceptance point. `EP-M6` is coherent
+only when its two repairs pass all gates, hosted CI and the pre-merge row are
+clear, the ExecPlan assessment is clear for the approved revision, and the PR
+is ready or merged.
+
+No milestone adds compatibility aliases, duplicate ADRs, facade modules,
+parallel classifiers, migration wrappers, or temporary gates. The pre-1.0
+internal tool and test surfaces require no compatibility layer. The ADR
+migration updated affected consumers together and retained the canonical
+addendum.
 
 ## Concrete steps
 
-Run all commands from the repository root.
-
-Confirm and, if needed, rename the branch:
-
-```bash
-pwd
-git branch --show-current
-git branch -m 1-1-3-record-import-boundary-enforcement-decision
-```
-
-Re-resolve the hecate pin:
+Run final validation from the candidate root in one fail-fast sequence. Keep
+the Python target explicit, and use separate logs with preserved pipeline
+statuses. `make fmt` is mutating and must run before the checking gates.
 
 ```bash
-git ls-remote https://github.com/leynos/hecate.git HEAD
+set -euo pipefail
+export UV_PYTHON=python3.14
+LOG_ROOT=/tmp/prosidy-darn-pr216-ledger/gates
+mkdir -p "$LOG_ROOT"
+make fmt 2>&1 | tee "$LOG_ROOT/fmt.log"
+make check-fmt 2>&1 | tee "$LOG_ROOT/check-fmt.log"
+make markdownlint 2>&1 | tee "$LOG_ROOT/markdownlint.log"
+make spelling 2>&1 | tee "$LOG_ROOT/spelling.log"
+make lint 2>&1 | tee "$LOG_ROOT/lint.log"
+make lint-rust 2>&1 | tee "$LOG_ROOT/lint-rust.log"
+make typecheck 2>&1 | tee "$LOG_ROOT/typecheck.log"
+make test 2>&1 | tee "$LOG_ROOT/test.log"
+make nixie 2>&1 | tee "$LOG_ROOT/nixie.log"
+make test-workflow-contracts 2>&1 | tee "$LOG_ROOT/workflow-contracts.log"
+git diff --check 2>&1 | tee "$LOG_ROOT/diff-check.log"
 ```
 
-Read the local context:
+Expected result: every command exits 0, all tests pass without fixture skips,
+Markdown lint and spelling report no violations, Nixie validates all diagrams,
+and `git diff --check` prints nothing. If a command fails, stop and inspect its
+log. Do not treat a background timeout as a repository failure without reading
+that evidence.
+
+For focused fixture provenance after the integrated tree is built, run:
 
 ```bash
-sed -n '94,136p' docs/roadmap.md
-sed -n '1,46p' docs/adrs/adr-0004-import-boundary-fitness-check.md
-sed -n '1,140p' docs/adrs/adr-0001-markdown-parser-boundary.md
-sed -n '109,226p' docs/prosidy-darn-technical-design.md
-sed -n '1117,1190p' docs/prosidy-darn-technical-design.md
-sed -n '1226,1243p' docs/prosidy-darn-technical-design.md
-sed -n '1,30p' tests/test_developer_docs.py
-sed -n '1,17p' Makefile
+set -euo pipefail
+export UV_PYTHON=python3.14
+LOG=/tmp/prosidy-darn-pr216-ledger/gates/fixture-pytest.log
+grep -nE '^HECATE_REF\s*\?=' Makefile
+env -u HECATE_REF UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools \
+  uv run pytest tests/test_import_boundary_fitness.py \
+  tests/test_import_boundary_helpers.py -v -rs 2>&1 | tee "$LOG"
+grep -F 'test_clean_tree_passes_import_boundary_check PASSED' "$LOG"
+grep -F 'test_dirty_tree_fails_import_boundary_check PASSED' "$LOG"
+grep -F 'test_missing_config_is_reported_as_a_configuration_error PASSED' "$LOG"
+grep -F 'test_unrelated_exit_2_failure_lacks_the_missing_config_diagnostic PASSED' "$LOG"
+if grep -F 'SKIPPED' "$LOG"; then
+  printf '%s\n' 'fixture evidence contains a skip' >&2
+  exit 1
+fi
 ```
 
-After adding the contract and fixture tests, run the focused checks:
+Expected result: the Makefile source pin is printed, the clean, dirty, and
+missing-config tests are `PASSED`, and no skip is present. This direct-pytest
+diagnostic is not a CI reproduction.
+
+Run the CI-equivalent unpinned `ty` and the local CodeScene delta separately,
+because the repository target uses the installed `ty`:
 
 ```bash
-UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools uv run pytest \
-  tests/test_developer_docs.py tests/test_import_boundary_fitness.py -v \
-  | tee /tmp/pytest-1-1-3-$(basename "$(pwd)")-$(git branch --show-current).out
+set -euo pipefail
+export UV_PYTHON=python3.14
+env UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools \
+  uv tool run --python 3.14 --from 'ty==1.3.0' ty check \
+  2>&1 | tee /tmp/prosidy-darn-pr216-ledger/gates/ty-1.3.0.log
+cs delta d57d551 HEAD 2>&1 | tee /tmp/prosidy-darn-pr216-ledger/gates/cs-delta.log
 ```
 
-Capture the one-shot demonstration evidence (replace `<REF>` with the pinned
-SHA and the config path with the fixture's dirty-tree config):
+Expected result: `ty==1.3.0` reports no diagnostic, and `cs delta` reports no
+new issue for the candidate. If `cs` cannot reach its licence service, record
+the delta as unverified rather than clean.
+
+Final integration audit:
 
 ```bash
-HECATE_REF=<REF> uv tool run --python 3.14 \
-  --from "git+https://github.com/leynos/hecate.git@<REF>" \
-  hecate check --config tests/fixtures/import_boundary/dirty/hecate.toml \
-  --format json ; echo "exit=$?"
+OLD_BASE=28afd9fc73567c5de0369b3ce7f3af32eb1a80ff
+OLD_HEAD=914c00e593c51589a6846e987d686a685cfa3707
+TARGET=d57d55153f9e035a74b29ce393de22e6e02c2194
+git diff --check "$TARGET" HEAD
+git range-diff "$OLD_BASE..$OLD_HEAD" "$TARGET..HEAD"
+git status --porcelain=v1 --untracked-files=all
 ```
 
-After ADR and Markdown edits, format if needed and run the gates sequentially:
+Review every range-diff omission or unpaired commit. The known evidence rewrite
+is manually mapped `9b00cc7 -> db36e83`; later plan commits should be listed
+explicitly. Do not accept an empty review just because Git exits 0.
+
+The force-push block below is historical `EP-M5` evidence: it binds the lease
+to pre-rebase head `914c00e`, which has already been replaced. It documents how
+the rebase was published and must not be rerun.
 
 ```bash
-make fmt | tee /tmp/fmt-$(basename "$(pwd)")-$(git branch --show-current).out
-make check-fmt | tee /tmp/check-fmt-$(basename "$(pwd)")-$(git branch --show-current).out
-make markdownlint | tee /tmp/markdownlint-$(basename "$(pwd)")-$(git branch --show-current).out
-make nixie | tee /tmp/nixie-$(basename "$(pwd)")-$(git branch --show-current).out
-make typecheck | tee /tmp/typecheck-$(basename "$(pwd)")-$(git branch --show-current).out
-make lint | tee /tmp/lint-$(basename "$(pwd)")-$(git branch --show-current).out
-make test | tee /tmp/test-$(basename "$(pwd)")-$(git branch --show-current).out
+BRANCH=1-1-3-record-import-boundary-enforcement-decision
+EXPECTED_REMOTE=914c00e593c51589a6846e987d686a685cfa3707  # historical EP-M5
+git push --force-with-lease="refs/heads/$BRANCH:$EXPECTED_REMOTE" \
+  git@github.com:leynos/prosidy-darn.git \
+  HEAD:"refs/heads/$BRANCH"
+git fetch git@github.com:leynos/prosidy-darn.git \
+  "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+git ls-remote git@github.com:leynos/prosidy-darn.git \
+  "refs/heads/$BRANCH"
 ```
 
-Run CodeRabbit after the local gates pass:
+For `EP-M6` and later corrections after publication, push normally and verify
+the fast-forward result; stop if the remote head is not an ancestor of the
+validated local head:
 
 ```bash
-coderabbit review --agent \
-  | tee /tmp/coderabbit-$(basename "$(pwd)")-$(git branch --show-current).out
+BRANCH=1-1-3-record-import-boundary-enforcement-decision
+git push git@github.com:leynos/prosidy-darn.git HEAD:"refs/heads/$BRANCH"
+git fetch git@github.com:leynos/prosidy-darn.git \
+  "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+git ls-remote git@github.com:leynos/prosidy-darn.git \
+  "refs/heads/$BRANCH"
 ```
 
-Inspect, commit with a file-based message, and push:
-
-```bash
-git diff -- docs tests Makefile .github/workflows/ci.yml .github/workflows/release.yml
-git add docs tests Makefile .github/workflows/ci.yml .github/workflows/release.yml
-COMMIT_MSG_DIR=$(mktemp -d)
-cat > "$COMMIT_MSG_DIR/COMMIT_MSG.md" << 'ENDOFMSG'
-Record import-boundary fitness check decision (ADR-0004)
-
-Accept ADR-0004 selecting leynos/hecate as the v1 import-boundary fitness
-function, installed out-of-process via a pinned git reference and run on
-Python 3.14, with import-linter named as the vetted fallback behind a
-stable check-imports seam.
-
-Prove the criterion with a self-contained architecture fixture and a
-subprocess pytest test that asserts hecate fails a domain-to-adapter and
-domain-to-external import (exit 1) and passes a clean fixture (exit 0).
-
-Add documentation-contract tests, document the production five-group
-config, record the HECATE_REF pin discipline, and close roadmap item
-1.1.3.
-ENDOFMSG
-git commit -F "$COMMIT_MSG_DIR/COMMIT_MSG.md"
-rm -rf "$COMMIT_MSG_DIR"
-git push -u origin 1-1-3-record-import-boundary-enforcement-decision
-```
-
-Capture the Lody session and open the draft pull request:
-
-```bash
-echo ${LODY_SESSION_ID}
-```
-
-The pull-request title must contain `(1.1.3)`, the body must mention this
-ExecPlan, and the final `## References` section must include
-`https://lody.ai/leynos/sessions/${LODY_SESSION_ID}`.
+Expected result: the remote head equals the validated local `HEAD` and the
+tracking ref matches. Do not force-push again after publication; add a
+corrective commit instead.
 
 ## Validation and acceptance
 
-The approved implementation is accepted when all of these are true:
+The original task is accepted because the canonical ADR is accepted, its policy
+contracts exist, the clean/dirty demonstrations have passing evidence, and
+roadmap 1.1.3 is checked on the branch.
 
-- `tests/test_developer_docs.py` verifies that ADR-0004 is accepted and states
-  the hecate-primary and import-linter-fallback decision, the pinned-git-ref
-  out-of-process install, the bare-name prohibition, the five-group production
-  model, and the exit-code contract.
-- `tests/test_import_boundary_fitness.py` runs the selected checker as a
-  subprocess and asserts exit 0 with no violations on the clean fixture and
-  exit 1 naming the offending edges on the dirty fixture, treating exit 2 as a
-  harness failure. The test is collected by `make test` and skips only on
-  confirmed tool unavailability with a clear reason.
-- `docs/adrs/adr-0004-import-boundary-fitness-check.md` is accepted and carries
-  Status, Date, Context and problem statement, Decision drivers, Options
-  considered (with a captioned comparison table), Decision outcome, the
-  documented production `[tool.hecate]` config, Goals and non-goals, Migration
-  plan, Known risks and limitations, and Architectural rationale.
-- `docs/roadmap.md` marks item 1.1.3 done only after ADR-0004 is accepted and
-  the tests pass.
-- `docs/prosidy-darn-technical-design.md` section 18,
-  `docs/developers-guide.md`, and `docs/contents.md` are aligned with the
-  accepted decision, and no document contradicts ADR-0004.
-- No real `prosidy_darn` domain, application, ports, adapters, or config package
-  is created; no `pyproject.toml` dependency is added; no gate over real source
-  is wired.
-- `.github/workflows/ci.yml` and `.github/workflows/release.yml` pin
-  `python-version: '3.14'`, with no remaining reference to an earlier
-  interpreter outside the deliberate ADR-0008 PyPy Pylint tier.
-- `make check-fmt`, `make markdownlint`, `make nixie`, `make typecheck`,
-  `make lint`, and `make test` all pass.
-- `coderabbit review --agent` reports no unresolved in-scope concerns.
-- The branch is pushed and has a draft pull request whose title includes
-  `(1.1.3)` and whose body links this ExecPlan and the Lody session.
+The rebase revision is accepted only when:
 
-Record the Red-Green evidence for the test-first work. Red: the contract tests
-and the fixture test fail (or the fixture test skips with an explanatory
-message) before the ADR, Makefile pin, and fixture config exist. Green: after
-the ADR is accepted, the pin is added, and the fixture and config exist, the
-focused test command reports all tests passing and the one-shot demonstration
-command prints the dirty-tree violations with `exit=1`.
+- the replayed and post-rebase commits account for every original task commit
+  and the final plan update;
+- all reviewed conflict decisions preserve the accepted Hecate decision and
+  current `main` improvements;
+- one accepted ADR exists at the canonical path, with no retired-path duplicate;
+- target-only paths are unchanged except for explicitly reviewed branch-owned
+  paths;
+- `make check-fmt`, `make test`, `make typecheck`, and `make lint` pass on the
+  final tree, with Markdown lint, Nixie, and diff checks;
+- focused fixture evidence records the source pin and two `PASSED` tests with no
+  skips;
+- the closure commit contains only this ExecPlan;
+- the worktree is clean, no rebase state remains, and the remote head matches
+  the validated local head after the historical `EP-M5` force-with-lease and the
+  `EP-M6` fast-forward corrections;
+- `PR #216` is open and ready for review once readiness is verified, and its
+  summary, walkthrough, validation evidence, notes, and links describe the
+  integrated branch rather than the superseded pre-rebase state.
 
-No `pytest-bdd` scenario is required because the task adds no user interaction
-behaviour. No `syrupy` snapshot is required because no output format is
-introduced. No Hypothesis or CrossHair property test is required because no
-adapter invariant over arbitrary inputs is implemented. No Verus proof is
-required because the task introduces no Rust extension and no new contractual
-business logic.
+No performance, new security-scan, snapshot, Rust-behaviour, or formal-proof
+criterion is added. Future code milestones must restore all applicable unit,
+behavioural, property, integration, and end-to-end requirements.
 
 ## Idempotence and recovery
 
-All read and validation commands are safe to rerun. Re-running the tests and
-quality gates does not change the worktree apart from repository-ignored caches.
+Read-only Git and semantic inspection are safe to repeat. Gates may create
+ignored caches but must not change tracked state. If formatting changes an
+unrelated file, stop and restore it; never broaden the commit.
 
-If `make fmt` changes unrelated files, inspect `git diff` immediately and
-restore unrelated churn unless the user approves keeping it.
+The pre-rebase recovery refs are:
 
-If a validation command fails, inspect its `/tmp` log, make the smallest
-related fix, and rerun only the failed gate before rerunning the full sequence.
+```plaintext
+refs/recovery/1-1-3/20261209T090927Z/old-base
+refs/recovery/1-1-3/20261209T090927Z/old-head
+refs/recovery/1-1-3/20261209T090927Z/target
+```
 
-If `uv tool run` cannot fetch hecate (network restriction, removed SHA, or
-interpreter unavailability), the fixture test must skip with a clear reason
-rather than hang or emit an inscrutable traceback; record the unavailability in
-the Decision Log and, if the demonstration evidence cannot be captured even
-once, stop and escalate per the Tolerances.
+They resolve to `28afd9f`, `914c00e`, and `d57d551` respectively. The operation
+receipt and native recovery patch are under
+`/tmp/prosidy-darn-rebase-1-1-3-914c00e.z0JC3r/`. The patch was verified to
+start with `diff --git`, and the pre-operation staged, unstaged, and untracked
+manifests were empty.
 
-If the branch push fails because the remote branch already exists, inspect the
-remote with `git fetch origin`, `git status --short --branch`, and
-`git branch -vv`. Do not force-push unless explicitly approved. If the draft
-pull request already exists, update its title and body rather than opening a
-duplicate. If the branch must be renamed after the pull request exists, use
-GitHub's branch-rename flow so the pull request follows the rename rather than
-renaming locally and pushing.
+Before publication, an aborted or rejected candidate may be restored from those
+refs only after proving that no unrelated or manual-resolution work would be
+lost. Use the recorded target for any retry; do not silently follow a moved
+remote. Keep conflict stages and patches before any abort or reset.
+
+After publication, do not reset or force-push again to repair content. Add a
+focused corrective commit and rerun the applicable gates. If the lease fails,
+inspect the actual remote head and stop for direction rather than weakening the
+lease.
 
 ## Artefacts and notes
 
-The production `[tool.hecate]` configuration that ADR-0004 documents (for task
-1.2.3 to commit against the real tree; the exact external import names are
-verified during implementation) is:
+Historical Hecate source pin:
 
-```toml
-[tool.hecate]
-root_packages = ["prosidy_darn"]
-include_external_packages = true
-
-# Order matters: specific prefixes before general ones.
-[[tool.hecate.groups]]
-name = "domain"
-prefixes = ["prosidy_darn.domain"]
-allowed = ["domain", "ports"]
-
-[[tool.hecate.groups]]
-name = "ports"
-prefixes = ["prosidy_darn.ports"]
-allowed = ["ports", "domain"]
-
-[[tool.hecate.groups]]
-name = "application"
-prefixes = ["prosidy_darn.application"]
-allowed = ["application", "domain", "ports"]
-
-[[tool.hecate.groups]]
-name = "adapters"
-prefixes = ["prosidy_darn.adapters"]
-allowed = ["adapters", "application", "ports", "domain", "cyclopts", "rich", "markdown_parser", "delivery"]
-
-[[tool.hecate.groups]]
-name = "config"
-prefixes = ["prosidy_darn.config"]
-allowed = ["config", "adapters", "application", "ports", "domain", "cyclopts", "rich", "markdown_parser", "delivery"]
-
-# External frameworks and infrastructure, banned from domain/application/ports
-# by their absence from those groups' allowed lists. Each external group's
-# prefix is the top-level IMPORT name, verified against the installed package
-# during implementation. Every group named in an "allowed" list above is defined
-# below, so the policy is self-consistent.
-[[tool.hecate.groups]]
-name = "cyclopts"
-prefixes = ["cyclopts"]
-allowed = ["cyclopts"]
-
-[[tool.hecate.groups]]
-name = "rich"
-prefixes = ["rich"]
-allowed = ["rich"]
-
-[[tool.hecate.groups]]
-name = "markdown_parser"
-prefixes = ["mdast"]
-allowed = ["markdown_parser"]
-
-# Illustrative HTTP/webhook client for delivery sinks; confirm the actual import
-# name when task 4.3.3 selects the delivery library.
-[[tool.hecate.groups]]
-name = "delivery"
-prefixes = ["httpx"]
-allowed = ["delivery"]
+```plaintext
+46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12
 ```
 
-The Makefile tool reference to add (pin the full SHA resolved at implementation
-time):
+Historical one-shot dirty-fixture evidence:
 
-```make
-# Resolve the pin at implementation time:
-#   git ls-remote https://github.com/leynos/hecate.git HEAD
-HECATE_REF ?= <full-40-char-hecate-commit-sha>
-# hecate is git-ref-only: the PyPI name "hecate" is an unrelated project.
-HECATE_SPEC = git+https://github.com/leynos/hecate.git@$(HECATE_REF)
-HECATE = $(UV_ENV) uv tool run --python 3.14 --from '$(HECATE_SPEC)' hecate
+```plaintext
+fixture_pkg.fixture_domain.adapter_breach -> fixture_pkg.fixture_adapters.runtime
+fixture_pkg.fixture_domain.external_breach -> pretend_framework
+exit=1
 ```
 
-Firecrawl research evidence:
+Current fixture non-vacuity evidence:
 
-- `https://github.com/leynos/hecate` and its `docs/configuration.md`: the
-  `[tool.hecate]` schema, `include_external_packages`, `ignore_imports`, barrel
-  expansion, `--format json`, and exit codes 0/1/2.
-- `https://pypi.org/pypi/hecate/json`: the PyPI `hecate` name belongs to an
-  unrelated ncurses CLI tester.
-- `https://import-linter.readthedocs.io/` and
-  `https://pypi.org/project/import-linter/`: import-linter 2.11, BSD-2,
-  supports the project's Python 3.14 target, `forbidden` and `layers` contracts,
-  `include_external_packages`, `lint-imports`.
-- `https://docs.gauge.sh/` and `https://github.com/gauge-sh/tach`: tach module
-  and external-dependency enforcement via `tach.toml`.
-- `https://docs.astral.sh/ruff/rules/#flake8-tidy-imports-tid`: TID251
-  `banned-api` is a global table without per-source-module direction.
-- Ford, Parsons, and Kua, _Building Evolutionary Architectures_: the
-  architecture-fitness-function concept underpinning the ADR rationale.
+```plaintext
+clean fixture_domain/model.py -> fixture_ports.protocols
+clean fixture_adapters/runtime.py -> fixture_domain.model
+dirty fixture_domain/adapter_breach.py -> fixture_adapters.runtime
+dirty fixture_domain/external_breach.py -> pretend_framework
+clean hecate.toml identical to dirty hecate.toml (git diff --no-index exit 0)
+```
+
+Historical implementation measurements from `28afd9f..914c00e`:
+
+```plaintext
+27 files changed, 1940 insertions(+), 980 deletions(-)
+```
+
+The pre-rebase plan-only commit `914c00e` changed one file with 1232 insertions
+and 1044 deletions. Earlier implementation categories measured against
+`28afd9f` before that plan edit were 314 net code lines, 60 net configuration
+lines, and 285 net documentation lines outside the ExecPlan.
+
+Rebase identities and replay map:
+
+```plaintext
+OLD_BASE  28afd9fc73567c5de0369b3ce7f3af32eb1a80ff
+OLD_HEAD  914c00e593c51589a6846e987d686a685cfa3707
+TARGET    d57d55153f9e035a74b29ce393de22e6e02c2194
+
+2ad826e -> 7e5c5508f1d330ff42793a2b76bcb99553913a19
+0dbd9a1 -> b3bd3aee31318d3b7e53726967d227f05553358a
+9b00cc7 -> db36e83db3b0a7d6e6b1658d8cd5e765944dafd5
+c96096f -> e3c4e09be2542fe93ed9a11125bdf551af81edce
+d96e2a7 -> 6da8e45626aae0efd9dbee184caa55822ee7d73a
+afed99e -> 60d07b660e9cebfc991153989d0d0128428f6dbe
+473724e -> a17fe03b224c605b0e2dae84b4d018d5f8be3dbe
+1311a2b -> 2b6e5f0eb71091dd22ec28e01f645f298a55be53
+12f1674 -> eaf0b652c0328ea66ab5cc4fc3957295af664085
+914c00e -> 99b0bbe3624e5d409fba8e8c9522ab139dc45c20
+```
+
+The evidence rewrite is manually mapped and patch-verified; the follow-up
+commit was amended only for reviewed formatting. The final plan-closure commit
+follows `99b0bbe` and is identified through the final Git and PR evidence.
+
+Current delivery observations:
+
+```plaintext
+`PR #216`: OPEN, ready for review (marked ready 2026-12-10), targets main
+PR #21: CLOSED, superseded by #216
+PR #15: MERGED historical planning PR
+PR #20: historical implementation PR
+target-only audit after ADR rename mapping: 54 paths, no differences
+```
+
+Gate evidence is under `/tmp/prosidy-darn-rebase-1-1-3-914c00e.z0JC3r/gates/`
+and its `final/` subdirectory. The first replayed commit's full gate recorded
+27 passing tests, typecheck, lint/Clippy, Markdown lint, Nixie, and diff
+checks. Later replay stops used targeted checks. The final `final-retry1/` run
+passed all seven gates: 30 tests passed with no failures or skips and one
+snapshot passed in 725.31s; typecheck, lint/Clippy, Markdown/spelling, Nixie,
+formatting, and scope checks passed. The final head and remote verification are
+recorded in the PR execution record after publication.
+
+External references:
+
+- [Pinned Hecate README](https://raw.githubusercontent.com/leynos/hecate/46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12/README.md):
+  CLI and exit-code contract.
+- [Import Linter forbidden contracts](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/):
+  source, forbidden, and external-package semantics.
+- [Import Linter release notes](https://import-linter.readthedocs.io/en/stable/release_notes/):
+  activation context only; no dependency change is authorized.
+
+The original research also used Hecate configuration documentation, PyPI name
+metadata, Tach documentation, Ruff TID251 documentation, and _Building
+Evolutionary Architectures_. ADR-0004 remains the authoritative decision record.
 
 ## Interfaces and dependencies
 
-This task introduces no runtime interface and no Python dependency. It adds a
-pinned tool reference (consumed only by the demonstration test and, later, by
-task 1.2.3's gate) and documents the future port and package boundary the
-technical design already describes.
+This task adds no runtime interface, Python module, Rust API, dependency,
+workflow, or persisted format. `docs/users-guide.md` is unchanged because users
+observe no behaviour change.
 
-The checker contract that later tasks rely on is:
+The internal checker contract is derived from canonical ADR-0004 and the
+fixture test assertions; it is not a new interface:
 
-- the command `hecate check --config <path> --format json`;
-- exit code 0 (no violations), 1 (violations found), 2 (configuration or input
-  error);
-- JSON output identifying each violating module, its group, and the forbidden
-  target, asserted on by module-dotted identifiers rather than filesystem paths;
-- configuration through `[tool.hecate]` groups with `name`, `prefixes`, and
-  `allowed`, plus `include_external_packages` and `ignore_imports`.
+```plaintext
+command: hecate check --config <path> --format json
+configuration: [tool.hecate] has include_external_packages and ignore_imports;
+               each group has name, prefixes and allowed
+JSON: object with ok: boolean, violations: list[object]
+violation: importer and imported are module-dotted strings
+clean fixture: exit 0, ok = true, violations = []
+dirty fixture: exit 1, ok = false, violations includes both expected edges
+missing config: exit 2, executed against the pinned checker; the failure names
+                the path and `configuration file does not exist`, while an
+                unrelated exit-2 result lacks that diagnostic
+malformed or non-object JSON: intended harness failure, unit-tested with a
+                              faked subprocess result
+```
 
-The fallback contract, if hecate must be replaced, is import-linter 2.11 behind
-the same `make check-imports` seam: a `forbidden` contract with
-`source_modules = ["prosidy_darn.domain", "prosidy_darn.application",
-"prosidy_darn.ports"]`,
-`forbidden_modules` listing the adapter packages plus `cyclopts`, `rich`, and
-the parser and renderer packages, and `include_external_packages = True`.
+Only those fields and cases are normative here. The production policy has no
+`ignore_imports` exemptions. Other JSON metadata, transitive analysis, dynamic
+imports, and arbitrary input behaviour remain outside the contract.
+
+The reuse policy reserves the future `make check-imports` name and existing
+Hecate variables rather than adding a custom AST walker or parallel policy.
+Task 1.2.3 creates the target and must exercise it directly, rather than only
+the fixture helper's separately constructed command.
+
+The planned Import Linter contingency is not capability-equivalent or drop-in.
+Activation requires as many `forbidden` contracts as needed to reproduce this
+relation:
+
+- `domain` forbids `application`, `adapters`, `config`, and classified external
+  infrastructure;
+- `ports` forbids `application`, `adapters`, `config`, and classified external
+  infrastructure;
+- `application` forbids `adapters`, `config`, and classified external
+  infrastructure;
+- external packages are root-level names with
+  `include_external_packages = True`.
+
+Activation also requires configuration and diagnostic migration, reviewed
+version selection, and differential clean/dirty evidence. Hecate-specific JSON
+assertions cannot be reused unchanged. Historical 2.11 research and current
+2.12 observations are context only, not locked requirements or upgrade
+instructions.
 
 ## Revision note
 
-Initial draft created on 2026-06-09. It captures the repository findings, the
-Firecrawl-backed tooling research, the six-member Logisphere
-community-of-experts review, the approval gate, the test-first milestones
-(documentation-contract tests and a subprocess fixture demonstration), the
-validation commands, and the pull-request requirements for roadmap item 1.1.3.
-Implementation must not start until the user explicitly approves the plan.
-
-Revised on 2026-06-09 after review feedback that the project targets Python
->=3.14 and any reference to an earlier interpreter is an error. Reframed the
-out-of-process hecate rationale around tool isolation and the ADR-0008 PyPy
-tier rather than the CI interpreter version; recorded that
-`.github/workflows/ci.yml` and `.github/workflows/release.yml` erroneously pin
-Python 3.13; and folded correcting both pins to 3.14 into the task scope,
-progress, tolerances, validation, and Milestone 6a. This does not change the
-import-boundary decision or the demonstration design.
-
-## Addendum — 2026-11-12: Canonical ADR references
-
-This draft plan uses canonical four-digit ADR paths and identifiers. The
-mapping below records the historical references formerly used in the plan.
-
-| Historical reference                                                | Canonical reference                                                        |
-| ------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `docs/adr-001-markdown-parser-boundary.md` (`ADR-001`)              | `docs/adrs/adr-0001-markdown-parser-boundary.md` (`ADR-0001`)              |
-| `docs/adr-002-tokenizer-and-semantic-scoring-policy.md` (`ADR-002`) | `docs/adrs/adr-0002-tokenizer-and-semantic-scoring-policy.md` (`ADR-0002`) |
-| `docs/adr-004-import-boundary-fitness-check.md` (`ADR-004`)         | `docs/adrs/adr-0004-import-boundary-fitness-check.md` (`ADR-0004`)         |
-| `docs/adr-006-test-matrix-phase-scope.md` (`ADR-006`)               | `docs/adrs/adr-0006-test-matrix-phase-scope.md` (`ADR-0006`)               |
-| `docs/adr-008-two-tier-linting-architecture.md` (`ADR-008`)         | `docs/adrs/adr-0008-two-tier-linting-architecture.md` (`ADR-0008`)         |
+- 2026-06-09: initial draft captured repository findings, Firecrawl research,
+  the first expert review, approval gate, test-first milestones, validation,
+  and PR requirements.
+- 2026-06-09: corrected interpreter framing for Python 3.14 and distinguished
+  tool isolation from the managed PyPy lint tier.
+- 2026-06-15/16: implementation added the accepted ADR, fixtures, gates, review
+  fixes, roadmap closure, push, and PR delivery.
+- 2026-12-09: planning reconciliation corrected stale status, added conformance,
+  proof sketches, non-vacuity controls, recovery, and expert-review revisions.
+  Publication replaced PR #21 with draft `PR #216`.
+- 2026-12-09: rebased all ten task commits onto `origin/main` at `d57d551`.
+  Integrated canonical ADR-0004, current ADR-0008 semantics, current quality
+  and packaging gates, and replacement `PR #216`. Recorded nine conflict
+  resolutions, timeout recovery, replay mapping, target-only audit, and the
+  remaining verification gaps. Final full-gate and publication evidence is
+  collected in `Progress` and the PR execution record.
+- 2026-12-09: owner approved completion through merge. `EP-M6` records the
+  version-independent fixture `ty` ignore, CodeRabbit-requested helper unit
+  tests, the real missing-config exit-2 witness, the refreshed PR description,
+  and final delivery.
+- 2026-12-10: published the `EP-M6` head, cleared hosted CI and the pre-merge
+  row, then repaired the two ExecPlan-assessment findings: strict string-only
+  violation fields and qualified probe/roadmap skip claims.
+- 2026-12-10: follow-up assessment `-02` confirmed the first repairs and led to
+  a specific missing-config diagnostic assertion with its negative control and
+  a dirty-fixture docstring correction.
+- 2026-12-10: assessment `-03` found no further implementation defect and led
+  only to the interface-contract wording correction for the now-executed exit-2
+  and malformed-output cases.
+- 2026-12-10: assessment `-04` cleared the implementation; the formal review
+  then led to the historical publication-block labelling, stable-fragment
+  documentation contracts, and the version-compatibility rebuttal for the
+  line-scoped `ty` suppression.
+- 2026-12-10: assessment `-05` confirmed no further checker defect and led to
+  binding each documented exit code to its meaning and reconciling the active
+  `EP-M6` scope with the developer-docs contract test.
+- 2026-12-10: assessment `-06` confirmed the `-05` repairs; refreshed pre-merge
+  checks then led to the expanded developer-docs module docstring and the
+  Hypothesis environment-SHA property test.
+- 2026-12-10: split the shared checker helpers and unit tests out of the
+  422-line fitness module, satisfying Pylint C0302 and the repository's
+  400-line limit.
+- 2026-12-10: assessment `-08` confirmed the split and led to an independent
+  SHA-invalidity predicate with near-SHA generation in the property test.

@@ -1,4 +1,11 @@
-"""Tests for maintainer-facing documentation contracts."""
+"""Tests that maintainer-facing documentation contracts stay consistent.
+
+The suite binds the repository's ADRs, roadmap, design notes, and guides to the
+decisions and interfaces that code and contributors rely on. It checks
+canonical ADR locations, required decision commitments, roadmap closure, and
+the users' guide's pre-implementation guarantees, so documentation drift fails
+before it misleads a maintainer or contributor.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +19,7 @@ MARKDOWN_PARSER_ADR = DOCS_DIR / "adrs/adr-0001-markdown-parser-boundary.md"
 TOKENIZER_POLICY_ADR = (
     DOCS_DIR / "adrs/adr-0002-tokenizer-and-semantic-scoring-policy.md"
 )
+IMPORT_BOUNDARY_ADR = DOCS_DIR / "adrs/adr-0004-import-boundary-fitness-check.md"
 ROADMAP = DOCS_DIR / "roadmap.md"
 CONTENTS = DOCS_DIR / "contents.md"
 USERS_GUIDE = DOCS_DIR / "users-guide.md"
@@ -234,3 +242,66 @@ def test_preimplementation_users_guide_has_no_unexercised_examples() -> None:
     assert "no supported user-facing workflows" in normalize_whitespace(users_guide)
     assert "[technical design](prosidy-darn-technical-design.md)" in users_guide
     assert "tested-example:" not in users_guide
+
+
+def test_import_boundary_adr_is_accepted() -> None:
+    """Ensure roadmap item 1.1.3 has a settled import-boundary decision."""
+    import_boundary_adr = read_document(IMPORT_BOUNDARY_ADR)
+
+    assert "## Status" in import_boundary_adr
+    assert "Accepted on" in import_boundary_adr
+
+
+def test_import_boundary_adr_defines_hecate_decision() -> None:
+    """Lock the accepted ADR-0004 hecate decision before adapter work."""
+    import_boundary_adr = normalize_whitespace(read_document(IMPORT_BOUNDARY_ADR))
+    required_fragments = (
+        # Checker identity and isolation.
+        "leynos/hecate",
+        "v1 import-boundary",
+        "full 40-character commit SHA",
+        "`uv tool run`",
+        "never added to `pyproject.toml`",
+        "never referenced by bare name",
+        "unrelated project",
+        # Fallback seam.
+        "`import-linter`",
+        "command-level fallback",
+        "`make check-imports`",
+        # Five-group model.
+        "five groups",
+        "`domain`",
+        "`ports`",
+        "`application`",
+        "`adapters`",
+        "`config`",
+        # Directed dependency rule.
+        "must not import adapters",
+        "Cyclopts",
+        "Markdown parser",
+        "delivery code",
+        # Exit-code contract.
+        "exits 0 when the check passes",
+        "1 when it finds violations",
+        "2 on a configuration or input error",
+    )
+
+    missing_fragments = [
+        fragment
+        for fragment in required_fragments
+        if normalize_whitespace(fragment) not in import_boundary_adr
+    ]
+
+    assert missing_fragments == [], (
+        f"missing import-boundary commitments in {IMPORT_BOUNDARY_ADR}: "
+        f"{missing_fragments}"
+    )
+
+
+def test_import_boundary_adr_roadmap_item_is_closed() -> None:
+    """Mark roadmap item 1.1.3 done only once ADR-0004 is accepted."""
+    roadmap = read_document(ROADMAP)
+    import_boundary_adr = read_document(IMPORT_BOUNDARY_ADR)
+
+    assert "Accepted on" in import_boundary_adr
+    assert "- [x] 1.1.3. Record the import-boundary enforcement decision." in roadmap
