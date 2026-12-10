@@ -83,8 +83,11 @@ The integrated tree has these properties:
   tracked in this plan and in GitHub.
 - `tests/test_developer_docs.py` retains every `main` test and adds three
   import-boundary contracts using canonical paths and `normalize_whitespace`.
-- `tests/test_import_boundary_fitness.py` validates environment SHAs, falls back
-  to the Makefile pin, and exercises the real checker out-of-process.
+- `tests/helpers/import_boundary.py` and
+  `tests/test_import_boundary_helpers.py` hold the shared pin lookup,
+  availability probe, JSON/failure mapping, and their unit tests, while
+  `tests/test_import_boundary_fitness.py` exercises the real checker
+  out-of-process.
 - No packaging manifest, lockfile, workflow, Rust source, public API, or user
   guide change was introduced by this task.
 
@@ -176,8 +179,9 @@ identified. The zero closure budgets prevent the final evidence edit from
 hiding additional implementation.
 
 `EP-M6` supersedes the closure-commit zero-scope rule for the fixture
-`ty: ignore` comment, the dirty-fixture `model.py` docstring, helper unit tests
-in `tests/test_import_boundary_fitness.py`, the probe docstring, the
+`ty: ignore` comment, the dirty-fixture `model.py` docstring, the shared helper
+module `tests/helpers/import_boundary.py` with its unit-test module
+`tests/test_import_boundary_helpers.py`, the probe docstring, the
 developer-docs contract test in `tests/test_developer_docs.py`, and a
 task-owned accuracy qualification in the roadmap 1.1.3 entry. The roadmap,
 fixture, and contract-test changes are limited to claims and contracts this
@@ -336,6 +340,12 @@ no production or configuration line may change.
   then required an expanded module docstring for `tests/test_developer_docs.py`
   and a Hypothesis property test for the environment-SHA fallback invariant;
   both are added.
+- [x] (2026-12-10) Hosted CI rejected the first property-test head with Pylint
+  C0302 (422/400 lines). The shared helpers moved to
+  `tests/helpers/import_boundary.py` and the unit tests to
+  `tests/test_import_boundary_helpers.py`; every module is under 400 lines,
+  `make lint` reports Pylint 10.00/10 with Skylos passed, and the focused
+  suites pass 40 tests with Ruff and formatting clean.
 - [ ] (2026-12-10) Publish the corrected head, clear the refreshed pre-merge
   checks, obtain the final clear assessment, and squash-merge.
 
@@ -458,9 +468,14 @@ no production or configuration line may change.
 - D19. Answer the refreshed pre-merge findings. The developer-docs module
   docstring now states its purpose, utility, and checked contracts, and a
   Hypothesis property test covers the arbitrary-string environment-SHA fallback
-  invariant while the named examples remain. Rationale: CodeRabbit's refreshed
-  pre-merge checks required both; the property test matches the repository
-  guidance for an invariant over arbitrary inputs. Date: 2026-12-10.
+  invariant while the named examples remain. The shared helpers then moved to
+  `tests/helpers/import_boundary.py` with unit tests in
+  `tests/test_import_boundary_helpers.py`, keeping every module under the
+  400-line limit and replacing test-only assertions with explicit `TypeError`
+  validation. Rationale: CodeRabbit's refreshed pre-merge checks required the
+  docstring and property test, and hosted CI's Pylint C0302 required the split;
+  the property test matches the repository guidance for an invariant over
+  arbitrary inputs. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -518,8 +533,12 @@ Current owning artefacts are:
 
 - `docs/adrs/adr-0004-import-boundary-fitness-check.md`: accepted policy,
   canonical and integration addenda, options, production model, and migration.
-- `tests/test_import_boundary_fitness.py`: subprocess checker contract, SHA
-  validation, Makefile pin fallback, availability probe, and clean/dirty tests.
+- `tests/helpers/import_boundary.py` and
+  `tests/test_import_boundary_helpers.py`: shared checker command, SHA
+  validation, Makefile pin fallback, availability probe, JSON/failure mapping,
+  and their unit tests.
+- `tests/test_import_boundary_fitness.py`: subprocess clean, dirty, and
+  missing-config checker contracts.
 - `tests/test_developer_docs.py`: canonical ADR inventory, users-guide guard,
   and three ADR-0004 acceptance/policy/roadmap contracts.
 - `Makefile`: current target tooling plus `HECATE_REF`, `HECATE_SPEC`, `HECATE`,
@@ -536,16 +555,16 @@ successor edges are: 1.2.1 requires 1.1.3; 1.2.2 requires 1.1.1 and 1.2.1;
 1.2.3 requires 1.1.3 and 1.2.1; and 1.2.4 requires 1.2.1 and 1.2.2. Tasks 1.2.2
 and 1.2.3 are independent after 1.2.1.
 
-The current helper contract is explicit. `_hecate_ref()` accepts only a
-40-character lowercase environment SHA or reads the Makefile `?=` pin.
-`_hecate_command()` builds an argument vector without a shell.
-`_run_import_boundary_check()` requests JSON and fails on exit 2, malformed
-JSON, or a non-object payload. `EP-M6` adds unit witnesses for the environment,
-fallback, skip, parsing, exit-2-mapping, and non-JSON branches, plus a real
-missing-config exit-2 case. The 300-second pytest marker is a harness limit,
-not a subprocess deadline: `_run` still has no `timeout=` or explicit child
-kill/reap handling. Probe caching is process-local, and cold acquisition
-latency was not measured.
+The current helper contract is explicit. `hecate_ref()` in
+`tests/helpers/import_boundary.py` accepts only a 40-character lowercase
+environment SHA or reads the Makefile `?=` pin. `hecate_command()` builds an
+argument vector without a shell. `run_import_boundary_check()` requests JSON
+and fails on exit 2, malformed JSON, or a non-object payload. `EP-M6` adds unit
+witnesses for the environment, fallback, skip, parsing, exit-2-mapping, and
+non-JSON branches, plus a real missing-config exit-2 case. The 300-second
+pytest marker is a harness limit, not a subprocess deadline: `run` still has no
+`timeout=` or explicit child kill/reap handling. Probe caching is
+process-local, and cold acquisition latency was not measured.
 
 Focused `uv run pytest`, `make test`, and CI's Slipcover invocation are
 different consumer paths. Focused pytest is not a CI reproduction. Task 1.2.3
@@ -736,19 +755,19 @@ The finite observable contract is:
   yields `(1, false, V)` with both expected edges in `V`. Fresh evidence
   requires `PASSED`, not skipped, tests.
 - `INV-EXIT-2` (executed in `EP-M6`): a missing configuration file produces
-  exit 2, and `_run_import_boundary_check` fails with a message naming the
+  exit 2, and `run_import_boundary_check` fails with a message naming the
   missing path and the checker's `configuration file does not exist`
   diagnostic. An unrelated exit-2 result lacks that diagnostic, distinguishing
   the real witness from the generic mapping. Malformed and non-object JSON are
   unit-tested through a faked subprocess result and remain consumer-contract
   checks.
-- `INV-HELPER-INPUTS` (executed in `EP-M6`): `_hecate_ref` returns an
+- `INV-HELPER-INPUTS` (executed in `EP-M6`): `hecate_ref` returns an
   environment SHA only when it is 40 lowercase hex characters, otherwise falls
   back to the Makefile pin, and returns `None` without a valid pin;
-  `_require_hecate` skips with the computed reason; `_violation_edges` rejects
+  `require_hecate` skips with the computed reason; `violation_edges` rejects
   malformed payloads, including non-string `importer` and `imported` fields.
 - `INV-SHA-PROPERTY` (executed in `EP-M6`): for arbitrary generated text that is
-  not a 40-character lowercase hexadecimal SHA, `_hecate_ref` returns the
+  not a 40-character lowercase hexadecimal SHA, `hecate_ref` returns the
   Makefile pin. The named examples remain as the finite contract witnesses.
 - `INV-DIAGNOSTIC-WITNESS` (executed): the dirty result names both module-dotted
   edges. Extra violations are allowed, so the claim is inclusion, not exact
@@ -810,14 +829,16 @@ and missing diagnostics. Fresh evidence requires the provenance-safe command
 below, two `PASSED` tests, no `SKIPPED`, and the resolved pin recorded.
 
 `INV-EXIT-2` and `INV-HELPER-INPUTS` use focused pytest witnesses added in
-`EP-M6`. The missing-config test invokes the real pinned checker and asserts
-the harness-failure message names the missing path and the checker's specific
-diagnostic, so it fails for its intended reason. A faked unrelated exit-2
-result proves that the diagnostic assertion discriminates the real witness from
-the generic mapping. The malformed-JSON, non-object, non-string-field,
-exit-2-mapping, and helper-input cases use a faked `_run` or monkeypatched
-module state; they prove the consumer contract, not Hecate's parser. The
-proposed BDD scenario remains unimplemented and is not claimed as evidence.
+`EP-M6`. The missing-config test in `tests/test_import_boundary_fitness.py`
+invokes the real pinned checker and asserts the harness-failure message names
+the missing path and the checker's specific diagnostic, so it fails for its
+intended reason. A faked unrelated exit-2 result proves that the diagnostic
+assertion discriminates the real witness from the generic mapping. The
+malformed-JSON, non-object, non-string-field, exit-2-mapping, and helper-input
+cases in `tests/test_import_boundary_helpers.py` use a faked `run` or
+monkeypatched helper-module state; they prove the consumer contract, not
+Hecate's parser. The proposed BDD scenario remains unimplemented and is not
+claimed as evidence.
 
 `L-FIXTURE-DISCRIMINATION` combines executed test outcomes with current
 CodeGraph import evidence and the identical-TOML Git comparison. Repeat all
@@ -847,7 +868,7 @@ production bridge without additional assurance about the external tool.
 
 Kani and CrossHair are unnecessary for this finite subprocess contract.
 Hypothesis now covers the one arbitrary-input invariant: for any text that is
-not a 40-character lowercase hexadecimal SHA, `_hecate_ref` falls back to the
+not a 40-character lowercase hexadecimal SHA, `hecate_ref` falls back to the
 Makefile pin. That is a small predicate property, not a classifier model, and
 does not justify Verus, Kani, or CrossHair. A broader property suite would
 matter if the repository later owned a general import classifier or generated
@@ -1034,10 +1055,12 @@ delivery. The owner approved this bounded phase on 2026-12-09.
   and uses `unresolved-import`. The bare form is the only spelling accepted by
   both. ty's `blanket-ignore-comment` rule is default-`ignore`, and this
   repository enables no ty rule configuration.
-- Add helper unit tests for `_hecate_ref` environment precedence, invalid-value
-  fallback, and missing-pin `None`; a `_require_hecate` skip-reason witness;
-  `_violation_edges` parsing and malformed-payload rejection; and
-  `_run_import_boundary_check` exit-2 and non-JSON mapping.
+- Add shared helper functions in `tests/helpers/import_boundary.py` and unit
+  tests in `tests/test_import_boundary_helpers.py` for `hecate_ref` environment
+  precedence, invalid-value fallback, and missing-pin `None`; a
+  `require_hecate` skip-reason witness; `violation_edges` parsing and
+  malformed-payload rejection; and `run_import_boundary_check` exit-2 and
+  non-JSON mapping. The split keeps every file under the 400-line limit.
 - Add a behavioural missing-config test that exercises the pinned checker's real
   exit-2 path instead of only inspecting the branch.
 - Correct the PR description's test-coverage claims and record the new
@@ -1126,10 +1149,12 @@ export UV_PYTHON=python3.14
 LOG=/tmp/prosidy-darn-pr216-ledger/gates/fixture-pytest.log
 grep -nE '^HECATE_REF\s*\?=' Makefile
 env -u HECATE_REF UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools \
-  uv run pytest tests/test_import_boundary_fitness.py -v -rs 2>&1 | tee "$LOG"
+  uv run pytest tests/test_import_boundary_fitness.py \
+  tests/test_import_boundary_helpers.py -v -rs 2>&1 | tee "$LOG"
 grep -F 'test_clean_tree_passes_import_boundary_check PASSED' "$LOG"
 grep -F 'test_dirty_tree_fails_import_boundary_check PASSED' "$LOG"
 grep -F 'test_missing_config_is_reported_as_a_configuration_error PASSED' "$LOG"
+grep -F 'test_unrelated_exit_2_failure_lacks_the_missing_config_diagnostic PASSED' "$LOG"
 if grep -F 'SKIPPED' "$LOG"; then
   printf '%s\n' 'fixture evidence contains a skip' >&2
   exit 1
@@ -1450,3 +1475,6 @@ instructions.
 - 2026-12-10: assessment `-06` confirmed the `-05` repairs; refreshed pre-merge
   checks then led to the expanded developer-docs module docstring and the
   Hypothesis environment-SHA property test.
+- 2026-12-10: split the shared checker helpers and unit tests out of the
+  422-line fitness module, satisfying Pylint C0302 and the repository's
+  400-line limit.
