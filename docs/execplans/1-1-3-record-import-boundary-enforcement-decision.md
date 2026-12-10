@@ -174,9 +174,11 @@ No comparable completed ExecPlan with repeated approved budget increases was
 identified. The zero closure budgets prevent the final evidence edit from
 hiding additional implementation.
 
-`EP-M6` supersedes the closure-commit zero-scope rule for its two
-owner-authorized edits: the fixture `ty: ignore` comment and helper unit tests
-in `tests/test_import_boundary_fitness.py`. Outside this ExecPlan, no other
+`EP-M6` supersedes the closure-commit zero-scope rule for the fixture
+`ty: ignore` comment, helper unit tests in
+`tests/test_import_boundary_fitness.py`, the probe docstring, and a task-owned
+accuracy qualification in the roadmap 1.1.3 entry. The roadmap change is
+limited to the claim this task introduced. Outside this ExecPlan, no other
 tracked file may change, and no production or configuration line may change.
 
 ## Risks
@@ -278,8 +280,21 @@ tracked file may change, and no production or configuration line may change.
 - [x] (2026-12-10) `cs delta` flagged new code duplication across the three
   mapping tests. They were consolidated into one parametrized test before
   publication, and the rechecked delta reports no new issue.
-- [ ] (2026-12-10) Update the PR description, publish, clear hosted CI and the
-  pre-merge row, complete the ExecPlan assessment, mark ready, and squash-merge.
+- [x] (2026-12-10) Published the first `EP-M6` head, cleared hosted CI
+  (`lint-test`, run 48449485078, attempt 1, all steps green), and updated the
+  PR description. CodeRabbit's pre-merge `Testing (Unit And Behavioural)` row
+  re-ran and passed automatically.
+- [x] (2026-12-10) ExecPlan assessment `PR216-EXECPLAN-20261210-01` returned
+  `not yet clear` with two accuracy findings: non-string violation fields were
+  coerced rather than rejected, and the probe/roadmap skip claims overclaimed
+  CI coverage. Both are repaired under D17.
+- [x] (2026-12-10) After the D17 repairs, the focused file reports 22 passed
+  with no skips and the full suite reports 50 passed in 7.25 seconds. The other
+  deterministic gates remain green on the repaired candidate; the wheel target
+  was pre-warmed in the same `uv run` environment as `make test` so the 900s
+  harness timeout was not repeated.
+- [ ] (2026-12-10) Publish the corrected head, re-request the ExecPlan
+  assessment, mark ready, and squash-merge.
 
 ## Surprises & discoveries
 
@@ -373,6 +388,12 @@ tracked file may change, and no production or configuration line may change.
   and CodeRabbit's pre-merge check correctly identified untested helper
   branches. This supersedes the closure-commit zero-scope rule for those two
   edits only; no production, dependency, or user-facing change is authorized.
+- D17. Repair the two ExecPlan-assessment accuracy findings. `_violation_edges`
+  now rejects non-string `importer`/`imported` fields instead of coercing them,
+  and the probe docstring and roadmap 1.1.3 claim now state that tool
+  unavailability remains a visible skip. Rationale: assessment
+  `PR216-EXECPLAN-20261210-01` found both in scope; the roadmap correction is
+  limited to the claim this task introduced. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -401,8 +422,13 @@ failure branches were untested. A version-independent `ty: ignore` keeps the
 fixture valid across tool versions, and the new unit and missing-config
 witnesses close the skip-reason and exit-2 evidence gaps. The first full lint
 run then exposed two style findings in the new tests, which were corrected
-before the gate turned green. The final merge status and landing SHA are
-recorded in `Progress` and the PR execution record.
+before the gate turned green. The ExecPlan assessment then caught two accuracy
+defects that the green gates could not: `_violation_edges` coerced non-string
+fields into text, and the roadmap/probe wording implied a skip could not occur
+after a successful probe. Strict string validation and qualified claims keep
+the implementation and its documentation within what the tests actually prove.
+The final merge status and landing SHA are recorded in `Progress` and the PR
+execution record.
 
 Real-tree gate wiring remains 1.2.3. Unclassified imports, skip-policy changes,
 child-process deadlines, and fallback activation remain separately scoped
@@ -530,8 +556,10 @@ Traced requirements and gaps are:
 - `GAP-REAL-TREE`: prove production configuration and actionable CI failure
   after 1.2.1. Deferred to 1.2.3.
 - `GAP-SKIP-VISIBILITY`: fresh fixture proof must record the resolved pin and
-  reject skips; `EP-M6` adds a unit witness for the computed skip reason.
-  Discharge the fresh-evidence requirement each time evidence is collected.
+  reject skips; `EP-M6` adds a unit witness for the computed skip reason, and
+  the roadmap 1.1.3 claim now states that tool unavailability remains a visible
+  skip. Discharge the fresh-evidence requirement each time evidence is
+  collected.
 - `GAP-EXIT2-WITNESS`: `EP-M6` executes the missing-config exit-2 path against
   the pinned checker. Malformed and non-object JSON remain unit-tested through
   a faked subprocess result, not a real CLI witness.
@@ -644,7 +672,7 @@ The finite observable contract is:
   environment SHA only when it is 40 lowercase hex characters, otherwise falls
   back to the Makefile pin, and returns `None` without a valid pin;
   `_require_hecate` skips with the computed reason; `_violation_edges` rejects
-  malformed payloads.
+  malformed payloads, including non-string `importer` and `imported` fields.
 - `INV-DIAGNOSTIC-WITNESS` (executed): the dirty result names both module-dotted
   edges. Extra violations are allowed, so the claim is inclusion, not exact
   cardinality.
@@ -707,10 +735,10 @@ below, two `PASSED` tests, no `SKIPPED`, and the resolved pin recorded.
 `INV-EXIT-2` and `INV-HELPER-INPUTS` use focused pytest witnesses added in
 `EP-M6`. The missing-config test invokes the real pinned checker and asserts
 the harness-failure message, so it fails for its intended reason. The
-malformed-JSON, non-object, exit-2-mapping, and helper-input cases use a faked
-`_run` or monkeypatched module state; they prove the consumer contract, not
-Hecate's parser. The proposed BDD scenario remains unimplemented and is not
-claimed as evidence.
+malformed-JSON, non-object, non-string-field, exit-2-mapping, and helper-input
+cases use a faked `_run` or monkeypatched module state; they prove the consumer
+contract, not Hecate's parser. The proposed BDD scenario remains unimplemented
+and is not claimed as evidence.
 
 `L-FIXTURE-DISCRIMINATION` combines executed test outcomes with current
 CodeGraph import evidence and the identical-TOML Git comparison. Repeat all
@@ -1301,3 +1329,6 @@ instructions.
   version-independent fixture `ty` ignore, CodeRabbit-requested helper unit
   tests, the real missing-config exit-2 witness, the refreshed PR description,
   and final delivery.
+- 2026-12-10: published the `EP-M6` head, cleared hosted CI and the pre-merge
+  row, then repaired the two ExecPlan-assessment findings: strict string-only
+  violation fields and qualified probe/roadmap skip claims.

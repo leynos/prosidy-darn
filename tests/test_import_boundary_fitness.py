@@ -94,8 +94,8 @@ def _hecate_unavailable_reason() -> str | None:
     """Return why hecate cannot run, or ``None`` when it is available.
 
     A successful ``hecate --version`` confirms ``uv tool run`` can fetch and
-    execute the pinned tool, so any later non-result exit code is a genuine
-    checker error rather than a tool-fetch failure.
+    execute the pinned tool at that moment. It does not guarantee that a later
+    invocation cannot fail for tool-fetch or environment reasons.
     """
     if _hecate_ref() is None:
         return "HECATE_REF is not set and no Makefile HECATE_REF pin was found"
@@ -141,14 +141,18 @@ def _run_import_boundary_check(config: pathlib.Path) -> tuple[int, dict[str, obj
 
 
 def _violation_edges(payload: dict[str, object]) -> set[tuple[str, str]]:
-    """Extract the ``(importer, imported)`` edges from a hecate JSON payload."""
+    """Extract the module-dotted string edges from a hecate JSON payload."""
     violations = payload["violations"]
     assert isinstance(violations, list)
     edges: set[tuple[str, str]] = set()
     for entry in violations:
         assert isinstance(entry, dict)
         violation = typ.cast("dict[str, object]", entry)
-        edges.add((str(violation["importer"]), str(violation["imported"])))
+        importer = violation["importer"]
+        imported = violation["imported"]
+        assert isinstance(importer, str)
+        assert isinstance(imported, str)
+        edges.add((importer, imported))
     return edges
 
 
@@ -304,6 +308,16 @@ def test_violation_edges_extracts_importer_imported_pairs() -> None:
             {"violations": [{"importer": "only-importer"}]},
             KeyError,
             id="missing-imported",
+        ),
+        pytest.param(
+            {"violations": [{"importer": None, "imported": "target"}]},
+            AssertionError,
+            id="non-string-importer",
+        ),
+        pytest.param(
+            {"violations": [{"importer": "source", "imported": 17}]},
+            AssertionError,
+            id="non-string-imported",
         ),
         pytest.param({}, KeyError, id="missing-violations"),
     ],
