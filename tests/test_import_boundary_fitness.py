@@ -7,6 +7,11 @@ ADR-004: a clean fixture tree passes (exit 0) while a tree with forbidden
 domain-to-adapter and domain-to-external edges fails (exit 1). A configuration
 or input error (exit 2) is treated as a harness failure, not a boundary
 violation.
+
+Helper unit tests cover the pin lookup, skip reason, violation parsing, and
+exit-2/non-JSON mapping without invoking the external tool. A separate
+behavioural test exercises the pinned checker's real exit-2 path with a missing
+configuration file.
 """
 
 from __future__ import annotations
@@ -18,9 +23,13 @@ import pathlib
 import re
 import shutil
 import subprocess  # noqa: S404 - fixed argument vectors, no shell, trusted inputs
+import sys
 import typing as typ
 
 import pytest
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 FIXTURES_DIR = pathlib.Path(__file__).resolve().parent / "fixtures" / "import_boundary"
@@ -29,6 +38,10 @@ DIRTY_TREE = FIXTURES_DIR / "dirty"
 CLEAN_CONFIG = CLEAN_TREE / "hecate.toml"
 DIRTY_CONFIG = DIRTY_TREE / "hecate.toml"
 MAKEFILE = REPO_ROOT / "Makefile"
+
+MODULE = sys.modules[__name__]
+VALID_ENV_SHA = "0123456789abcdef0123456789abcdef01234567"
+PINNED_MAKEFILE_SHA = "fedcba9876543210fedcba9876543210fedcba98"
 
 HECATE_REPO_URL = "git+https://github.com/leynos/hecate.git"
 GIT_SHA_PATTERN = re.compile(r"^[0-9a-f]{40}$")
@@ -168,3 +181,178 @@ def test_dirty_tree_fails_import_boundary_check() -> None:
     }
     missing_edges = expected_edges - _violation_edges(payload)
     assert missing_edges == set(), f"missing forbidden edges: {missing_edges}"
+
+
+@pytest.fixture(autouse=True)
+def _clear_process_local_caches() -> cabc.Iterator[None]:
+    """Clear cached pin and availability lookups between tests."""
+    _hecate_ref.cache_clear()
+    _hecate_unavailable_reason.cache_clear()
+    yield
+    _hecate_ref.cache_clear()
+    _hecate_unavailable_reason.cache_clear()
+
+
+def _write_makefile(path: pathlib.Path, pin: str | None) -> pathlib.Path:
+    """Write a minimal Makefile with or without a ``HECATE_REF ?=`` pin."""
+    content = f"HECATE_REF ?= {pin}\n" if pin is not None else "all:\n\t@true\n"
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+def _completed_process(
+    returncode: int, *, stdout: str = "", stderr: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Build a completed-process result without launching a subprocess."""
+    return subprocess.CompletedProcess(
+        args=["hecate"], returncode=returncode, stdout=stdout, stderr=stderr
+    )
+
+
+def test_hecate_ref_prefers_a_valid_environment_sha(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Return a valid 40-character environment SHA instead of the pin."""
+    makefile = _write_makefile(tmp_path / "Makefile", PINNED_MAKEFILE_SHA)
+    monkeypatch.setattr(MODULE, "MAKEFILE", makefile)
+    monkeypatch.setenv("HECATE_REF", VALID_ENV_SHA)
+
+    assert _hecate_ref() == VALID_ENV_SHA
+
+
+@pytest.mark.parametrize(
+    "env_value",
+    [
+        pytest.param("A" * 40, id="uppercase"),
+        pytest.param("0123456789abcdef", id="too-short"),
+        pytest.param(VALID_ENV_SHA + "0", id="too-long"),
+        pytest.param(" " + VALID_ENV_SHA, id="leading-space"),
+        pytest.param("", id="empty"),
+    ],
+)
+def test_hecate_ref_falls_back_to_the_makefile_pin(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+    env_value: str,
+) -> None:
+    """Fall back to the Makefile pin for every invalid environment value."""
+    makefile = _write_makefile(tmp_path / "Makefile", PINNED_MAKEFILE_SHA)
+    monkeypatch.setattr(MODULE, "MAKEFILE", makefile)
+    monkeypatch.setenv("HECATE_REF", env_value)
+
+    assert _hecate_ref() == PINNED_MAKEFILE_SHA
+
+
+def test_hecate_ref_returns_none_without_a_pin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Return ``None`` when neither the environment nor the Makefile pins."""
+    makefile = _write_makefile(tmp_path / "Makefile", None)
+    monkeypatch.setattr(MODULE, "MAKEFILE", makefile)
+    monkeypatch.delenv("HECATE_REF", raising=False)
+
+    assert _hecate_ref() is None
+
+
+def test_require_hecate_skips_without_a_pin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path
+) -> None:
+    """Skip with the missing-pin reason when no pin exists."""
+    makefile = _write_makefile(tmp_path / "Makefile", None)
+    monkeypatch.setattr(MODULE, "MAKEFILE", makefile)
+    monkeypatch.delenv("HECATE_REF", raising=False)
+
+    with pytest.raises(pytest.skip.Exception, match="HECATE_REF is not set"):
+        _require_hecate()
+
+
+def test_require_hecate_skips_with_the_computed_reason(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Skip the caller with the reason reported by the availability probe."""
+    reason = "hecate is unavailable in this unit test"
+    monkeypatch.setattr(MODULE, "_hecate_unavailable_reason", lambda: reason)
+
+    with pytest.raises(pytest.skip.Exception, match=reason):
+        _require_hecate()
+
+
+def test_violation_edges_extracts_importer_imported_pairs() -> None:
+    """Deduplicate the module-dotted edges in a well-formed payload."""
+    payload: dict[str, object] = {
+        "violations": [
+            {"importer": "fixture_pkg.domain", "imported": "fixture_pkg.adapters"},
+            {"importer": "fixture_pkg.domain", "imported": "pretend_framework"},
+            {"importer": "fixture_pkg.domain", "imported": "fixture_pkg.adapters"},
+        ]
+    }
+
+    assert _violation_edges(payload) == {
+        ("fixture_pkg.domain", "fixture_pkg.adapters"),
+        ("fixture_pkg.domain", "pretend_framework"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_error"),
+    [
+        pytest.param({"violations": "not-a-list"}, AssertionError, id="not-a-list"),
+        pytest.param(
+            {"violations": ["not-a-dict"]}, AssertionError, id="entry-not-a-dict"
+        ),
+        pytest.param(
+            {"violations": [{"importer": "only-importer"}]},
+            KeyError,
+            id="missing-imported",
+        ),
+        pytest.param({}, KeyError, id="missing-violations"),
+    ],
+)
+def test_violation_edges_rejects_malformed_payloads(
+    payload: dict[str, object], expected_error: type[BaseException]
+) -> None:
+    """Reject payloads that do not match the documented violation shape."""
+    with pytest.raises(expected_error):
+        _violation_edges(payload)
+
+
+@pytest.mark.parametrize(
+    ("result", "expected_message"),
+    [
+        pytest.param(
+            _completed_process(EXIT_CONFIG_ERROR, stderr="bad config"),
+            "configuration or input error",
+            id="exit-2",
+        ),
+        pytest.param(
+            _completed_process(EXIT_CLEAN, stdout="not json"),
+            "did not emit JSON",
+            id="non-json",
+        ),
+        pytest.param(
+            _completed_process(EXIT_CLEAN, stdout="[]"),
+            "was not an object",
+            id="non-object-json",
+        ),
+    ],
+)
+def test_import_boundary_check_maps_failures_to_harness_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    result: subprocess.CompletedProcess[str],
+    expected_message: str,
+) -> None:
+    """Map checker failures to the documented harness-failure messages."""
+    monkeypatch.setattr(MODULE, "_run", lambda _command: result)
+
+    with pytest.raises(pytest.fail.Exception, match=expected_message):
+        _run_import_boundary_check(CLEAN_CONFIG)
+
+
+def test_missing_config_is_reported_as_a_configuration_error(
+    tmp_path: pathlib.Path,
+) -> None:
+    """Exercise the pinned checker's real exit-2 path for a missing config."""
+    _require_hecate()
+
+    with pytest.raises(pytest.fail.Exception, match="configuration or input error"):
+        _run_import_boundary_check(tmp_path / "missing-hecate.toml")
