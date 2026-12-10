@@ -305,6 +305,10 @@ line may change.
   `make test-workflow-contracts`, `git diff --check`, and the CI-equivalent
   `ty==1.3.0` check are green on the candidate. Hosted CI on the prior head
   `fa07d39` also completed every step, including Whitaker, successfully.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-03` found no further
+  implementation correctness defect and required only the interface-contract
+  wording update for the exit-2 and malformed-output cases. It is fixed, and a
+  focused confirmation is requested at the new head.
 - [ ] (2026-12-10) Publish the corrected head, re-request the ExecPlan
   assessment, mark ready, and squash-merge.
 
@@ -408,9 +412,12 @@ line may change.
   `configuration file does not exist` diagnostic and path, plus a negative case
   proving an unrelated exit-2 error lacks that diagnostic; it also required the
   dirty-fixture docstring to stop claiming exclusion of the allowed edge.
-  Rationale: assessments `PR216-EXECPLAN-20261210-01` and
-  `PR216-EXECPLAN-20261210-02` found these in scope; the roadmap and fixture
-  corrections are limited to claims this task introduced. Date: 2026-12-10.
+  Assessment `PR216-EXECPLAN-20261210-03` found no further implementation
+  defect and required only the interface-contract wording to stop describing
+  the exit-2 and malformed-output cases as inspected only. Rationale:
+  assessments `PR216-EXECPLAN-20261210-01` through `-03` found these in scope;
+  the roadmap and fixture corrections are limited to claims this task
+  introduced. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -1302,7 +1309,11 @@ JSON: object with ok: boolean, violations: list[object]
 violation: importer and imported are module-dotted strings
 clean fixture: exit 0, ok = true, violations = []
 dirty fixture: exit 1, ok = false, violations includes both expected edges
-exit 2 or malformed output: intended consumer harness failure (inspected only)
+missing config: exit 2, executed against the pinned checker; the failure names
+                the path and `configuration file does not exist`, while an
+                unrelated exit-2 result lacks that diagnostic
+malformed or non-object JSON: intended harness failure, unit-tested with a
+                              faked subprocess result
 ```
 
 Only those fields and cases are normative here. The production policy has no
@@ -1361,3 +1372,6 @@ instructions.
 - 2026-12-10: follow-up assessment `-02` confirmed the first repairs and led to
   a specific missing-config diagnostic assertion with its negative control and
   a dirty-fixture docstring correction.
+- 2026-12-10: assessment `-03` found no further implementation defect and led
+  only to the interface-contract wording correction for the now-executed exit-2
+  and malformed-output cases.
