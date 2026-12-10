@@ -6,8 +6,9 @@ This ExecPlan (execution plan) is a living document. `Constraints`,
 `Conformance basis`, and `Verification plan` must remain current. Each revision
 must be self-contained.
 
-Status: COMPLETE (rebase integration and final validation are complete on the
-task branch; publication uses the recorded force-with-lease command)
+Status: APPROVED (2026-12-09) for implementation through merge by owner
+instruction. `EP-M1`-`EP-M5` are complete and published; `EP-M6` records the
+owner-authorized review hardening and final delivery.
 
 Branch: `1-1-3-record-import-boundary-enforcement-decision`
 
@@ -90,9 +91,11 @@ The integrated tree has these properties:
 PR #20 and PR #21 are historical delivery records. PR #21 is closed with a
 superseded-by-#216 comment. `PR #216` is the only current review vehicle.
 
-No further implementation is authorized by this plan update. Production wiring,
-fixture-policy hardening, fallback activation, and dependency updates all need
-separate approval.
+`EP-M6` is the only further implementation authorized by this revision. It is
+limited to the fixture diagnostic-comment correction, helper unit tests in the
+existing test module, and this ExecPlan. Production wiring, fixture-policy
+hardening beyond the stated unit witnesses, fallback activation, and dependency
+updates all need separate approval.
 
 ## Constraints
 
@@ -171,6 +174,11 @@ No comparable completed ExecPlan with repeated approved budget increases was
 identified. The zero closure budgets prevent the final evidence edit from
 hiding additional implementation.
 
+`EP-M6` supersedes the closure-commit zero-scope rule for its two
+owner-authorized edits: the fixture `ty: ignore` comment and helper unit tests
+in `tests/test_import_boundary_fitness.py`. Outside this ExecPlan, no other
+tracked file may change, and no production or configuration line may change.
+
 ## Risks
 
 - Risk: fixture tests skip and leave a green suite when the checker or pin is
@@ -238,9 +246,41 @@ hiding additional implementation.
   `make markdownlint`, and `make nixie` all exited 0. `make test` reported 30
   passed, 0 failed, 0 skipped, and one snapshot passed in 725.31s. Evidence is
   under `/tmp/prosidy-darn-rebase-1-1-3-914c00e.z0JC3r/final-retry1/`.
-- Delivery: commit this plan-closure update, force-push with the recorded lease,
-  and refresh the PR #216 validation evidence. Record the final head and remote
-  verification in the execution record.
+- [x] (2026-12-09) Committed the plan closure as `51cac4c`, force-pushed with
+  the recorded lease, and verified `PR #216` at that head.
+- [x] (2026-12-09) Owner approved the plan for implementation through merge and
+  authorized the bounded `EP-M6` review hardening.
+- [x] (2026-12-09) Reproduced the hosted `lint-test` failure: CI installs `ty`
+  unpinned, and 1.3.0 rejected the fixture's older `unresolved-import` ignore
+  name. A bare `ty: ignore` passes both 0.0.82 and 1.3.0.
+- [x] (2026-12-09) Added the CodeRabbit-requested helper unit tests and the
+  real missing-config exit-2 witness. The focused file reports 20 passed, none
+  skipped, with the clean, dirty, and missing-config tests `PASSED`.
+- [x] (2026-12-09) First `make lint` run exposed TID251 (`typing.Iterator`) and
+  PT006 (single-name `parametrize`) in the new tests. Both were fixed; the
+  retried `make lint` passes with Ruff clean, Pylint 10.00/10, Skylos passed,
+  and cached Clippy clean.
+- [x] (2026-12-09) `make check-fmt`, `make markdownlint` (with spelling),
+  `make typecheck`, `make nixie`, `make test-workflow-contracts`,
+  `git diff --check`, the CI-equivalent `ty==1.3.0` check, and
+  `cs delta d57d551 51cac4c` all pass. The spelling gate regenerated
+  `typos.toml` byte-identically.
+- [x] (2026-12-10) Completed the full `make test` retry: **48 passed, 0 failed,
+  0 skipped** in 13.11 seconds. The two earlier failures were environmental:
+  `test_maturin_wheel_build_summary` hit its 900-second pytest timeout while
+  its isolated wheel target waited in the saturated compile-admission pool.
+  Pre-warming the exact helper target through `uv run` made the build cache
+  reusable, and the retry passed without changing the timeout or any test.
+- [x] (2026-12-10) Established `make lint-rust` coverage for the unchanged Rust
+  tree. The scrutineer's first attempt passed Clippy and was stopped by its own
+  30-minute background limit when Whitaker started. Hosted CI on `51cac4c`
+  completed the `Run Rust lint` step with conclusion `success` before the
+  independent typecheck failure, and `EP-M6` changes no Rust source. A local
+  confirmatory Whitaker run remains queued in the saturated compile-admission
+  pool; its log is preserved, and the final head's hosted CI re-runs the same
+  gate as acceptance evidence.
+- [ ] (2026-12-10) Update the PR description, publish, clear hosted CI and the
+  pre-merge row, complete the ExecPlan assessment, mark ready, and squash-merge.
 
 ## Surprises & discoveries
 
@@ -328,6 +368,12 @@ hiding additional implementation.
   Rationale: this preserves the accepted implementation while incorporating
   `main`'s current conventions and keeping review/recovery explicit. Date:
   2026-12-09.
+- D16. Complete 1.1.3 through merge and apply the bounded `EP-M6` repairs.
+  Rationale: the owner approved implementation through merge on 2026-12-09;
+  hosted CI installs `ty` unpinned (1.3.0 renamed the fixture's diagnostic),
+  and CodeRabbit's pre-merge check correctly identified untested helper
+  branches. This supersedes the closure-commit zero-scope rule for those two
+  edits only; no production, dependency, or user-facing change is authorized.
 
 ## Outcomes & retrospective
 
@@ -349,9 +395,19 @@ The process lesson is to bind each claim to a commit and a current tree. A stale
 invites drift; and an external harness timeout is not a test failure. Recovery
 refs, per-stop review, and exact patch comparisons kept the rewrite auditable.
 
-Real-tree gate wiring remains 1.2.3. Exit-2 execution, unclassified imports,
-skip-policy changes, child-process deadlines, and fallback activation remain
-separately scoped follow-up work, not silent completion claims.
+The `EP-M6` phase addressed two delivery-time findings without widening scope:
+hosted CI installs `ty` unpinned and 1.3.0 renamed the fixture's diagnostic
+rule, while CodeRabbit correctly identified that the harness helpers' input and
+failure branches were untested. A version-independent `ty: ignore` keeps the
+fixture valid across tool versions, and the new unit and missing-config
+witnesses close the skip-reason and exit-2 evidence gaps. The first full lint
+run then exposed two style findings in the new tests, which were corrected
+before the gate turned green. The final merge status and landing SHA are
+recorded in `Progress` and the PR execution record.
+
+Real-tree gate wiring remains 1.2.3. Unclassified imports, skip-policy changes,
+child-process deadlines, and fallback activation remain separately scoped
+follow-up work, not silent completion claims.
 
 ## Context and orientation
 
@@ -388,10 +444,12 @@ The current helper contract is explicit. `_hecate_ref()` accepts only a
 40-character lowercase environment SHA or reads the Makefile `?=` pin.
 `_hecate_command()` builds an argument vector without a shell.
 `_run_import_boundary_check()` requests JSON and fails on exit 2, malformed
-JSON, or a non-object payload. The 300-second pytest marker is a harness limit,
-not a subprocess deadline: `_run` has no `timeout=` or explicit child kill/reap
-handling. Probe caching is process-local, and cold acquisition latency was not
-measured.
+JSON, or a non-object payload. `EP-M6` adds unit witnesses for the environment,
+fallback, skip, parsing, exit-2-mapping, and non-JSON branches, plus a real
+missing-config exit-2 case. The 300-second pytest marker is a harness limit,
+not a subprocess deadline: `_run` still has no `timeout=` or explicit child
+kill/reap handling. Probe caching is process-local, and cold acquisition
+latency was not measured.
 
 Focused `uv run pytest`, `make test`, and CI's Slipcover invocation are
 different consumer paths. Focused pytest is not a CI reproduction. Task 1.2.3
@@ -473,11 +531,11 @@ Traced requirements and gaps are:
 - `GAP-REAL-TREE`: prove production configuration and actionable CI failure
   after 1.2.1. Deferred to 1.2.3.
 - `GAP-SKIP-VISIBILITY`: fresh fixture proof must record the resolved pin and
-  reject skips. Discharge each time evidence is collected; a permanent policy
-  change is not authorized here.
-- `GAP-EXIT2-WITNESS`: exit 2 and malformed JSON are source-inspected but not
-  exercised by the two fixture tests. Assign an executable invalid-input
-  witness to 1.2.3 or a separate hardening task.
+  reject skips; `EP-M6` adds a unit witness for the computed skip reason.
+  Discharge the fresh-evidence requirement each time evidence is collected.
+- `GAP-EXIT2-WITNESS`: `EP-M6` executes the missing-config exit-2 path against
+  the pinned checker. Malformed and non-object JSON remain unit-tested through
+  a faked subprocess result, not a real CLI witness.
 - `GAP-UNCLASSIFIED-IMPORTS`: only explicitly or synthetically classified
   endpoints are admitted by the model. Task 1.2.3 must probe every production
   external prefix.
@@ -506,7 +564,9 @@ GAP-BASE -> owner-requested rebase -> EP-M5
   -> nine reviewed conflict stops + target-only audit + final full gates
 GAP-REAL-TREE -> ROADMAP-1.2.3 -> future production-gate evidence
 GAP-SKIP-VISIBILITY -> direct pytest -rs with both tests PASSED and pin recorded
-GAP-EXIT2-WITNESS -> future invalid-config executable failure evidence
+  -> EP-M6 skip-reason unit witness
+GAP-EXIT2-WITNESS -> EP-M6 missing-config behavioural test (real exit 2)
+  -> EP-M6 faked-subprocess non-JSON mapping unit tests
 GAP-UNCLASSIFIED-IMPORTS -> 1.2.3 external-prefix classification probes
 GAP-FALLBACK-EQUIVALENCE -> future directed-contract and differential evidence
 ```
@@ -557,8 +617,10 @@ The finite observable contract is:
 - clean fixture: exit 0, `ok is True`, and `violations == []`;
 - dirty fixture: exit 1, `ok is False`, and both expected edges in the violation
   set;
-- exit 2 or malformed output: intended harness failure, established by helper
-  inspection rather than an executed invalid-input case;
+- missing configuration: exit 2 in `EP-M6`, executed against the pinned checker
+  and mapped to the harness-failure message;
+- malformed or non-object JSON: intended harness failure, exercised in `EP-M6`
+  through a faked subprocess result rather than a real CLI input;
 - unavailable tool: existing skip behaviour, which must never be mistaken for
   execution.
 
@@ -575,9 +637,15 @@ The finite observable contract is:
 - `INV-EXIT-0-1` (executed in replay gates): clean yields `(0, true, [])`; dirty
   yields `(1, false, V)` with both expected edges in `V`. Fresh evidence
   requires `PASSED`, not skipped, tests.
-- `INV-EXIT-2` (source inspection only): exit 2 and malformed JSON are intended
-  harness failures. No current test triggers those branches;
-  `GAP-EXIT2-WITNESS` remains open.
+- `INV-EXIT-2` (executed in `EP-M6`): a missing configuration file produces
+  exit 2, and `_run_import_boundary_check` fails with its configuration-error
+  message. Malformed and non-object JSON are unit-tested through a faked
+  subprocess result and remain consumer-contract checks.
+- `INV-HELPER-INPUTS` (executed in `EP-M6`): `_hecate_ref` returns an
+  environment SHA only when it is 40 lowercase hex characters, otherwise falls
+  back to the Makefile pin, and returns `None` without a valid pin;
+  `_require_hecate` skips with the computed reason; `_violation_edges` rejects
+  malformed payloads.
 - `INV-DIAGNOSTIC-WITNESS` (executed): the dirty result names both module-dotted
   edges. Extra violations are allowed, so the claim is inclusion, not exact
   cardinality.
@@ -637,9 +705,13 @@ integration. Clean rejects false violations; dirty rejects false clean outcomes
 and missing diagnostics. Fresh evidence requires the provenance-safe command
 below, two `PASSED` tests, no `SKIPPED`, and the resolved pin recorded.
 
-`INV-EXIT-2` is source inspection only. A future invalid-config or
-malformed-JSON test must fail for its intended reason before this becomes
-executed evidence. The proposed BDD scenario alone does not discharge it.
+`INV-EXIT-2` and `INV-HELPER-INPUTS` use focused pytest witnesses added in
+`EP-M6`. The missing-config test invokes the real pinned checker and asserts
+the harness-failure message, so it fails for its intended reason. The
+malformed-JSON, non-object, exit-2-mapping, and helper-input cases use a faked
+`_run` or monkeypatched module state; they prove the consumer contract, not
+Hecate's parser. The proposed BDD scenario remains unimplemented and is not
+claimed as evidence.
 
 `L-FIXTURE-DISCRIMINATION` combines executed test outcomes with current
 CodeGraph import evidence and the identical-TOML Git comparison. Repeat all
@@ -842,12 +914,63 @@ or unapproved force-push.
 Remaining gaps: real-tree wiring and the explicitly listed verification
 hardening/fallback work. No compatibility machinery is needed.
 
+### `EP-M6` Complete review hardening and deliver (current)
+
+Assigned `REQ-FIXTURE`, `GAP-SKIP-VISIBILITY`, `GAP-EXIT2-WITNESS`, and final
+delivery. The owner approved this bounded phase on 2026-12-09.
+
+- Replace the fixture's version-specific `ty: ignore[unresolved-import]` with a
+  version-independent `ty: ignore`. Hosted CI installs `ty` unpinned; 1.3.0
+  renamed the diagnostic to `import-not-found`, while 0.0.82 rejects that name
+  and uses `unresolved-import`. The bare form is the only spelling accepted by
+  both. ty's `blanket-ignore-comment` rule is default-`ignore`, and this
+  repository enables no ty rule configuration.
+- Add helper unit tests for `_hecate_ref` environment precedence, invalid-value
+  fallback, and missing-pin `None`; a `_require_hecate` skip-reason witness;
+  `_violation_edges` parsing and malformed-payload rejection; and
+  `_run_import_boundary_check` exit-2 and non-JSON mapping.
+- Add a behavioural missing-config test that exercises the pinned checker's real
+  exit-2 path instead of only inspecting the branch.
+- Correct the PR description's test-coverage claims and record the new
+  evidence.
+- Rerun every applicable repository gate, publish, clear hosted CI and the
+  CodeRabbit pre-merge row, complete the ExecPlan assessment, mark the PR
+  ready, and squash-merge when authorized.
+
+Acceptance evidence `E6`:
+
+- `UV_PYTHON=python3.14 make typecheck` and the unpinned-CI-equivalent
+  `ty==1.3.0` check both pass on the integrated tree;
+- the focused fixture run reports every test `PASSED`, including the real
+  missing-config exit-2 witness, with no `SKIPPED` line when the checker is
+  available;
+- `make check-fmt`, `make test`, `make typecheck`, `make lint`,
+  `make lint-rust`, `make markdownlint`, `make spelling`, `make nixie`,
+  `make test-workflow-contracts`, and `git diff --check` pass;
+- CodeScene's local delta reports no new issue, or its absence is reported as a
+  limitation rather than a pass;
+- hosted `lint-test` is green for the final head and the pre-merge row has a
+  CodeRabbit-confirmed disposition;
+- the ExecPlan completeness assessment is clear for the approved revision, and
+  the proof assessment is recorded `not applicable`;
+- the PR is ready and squash-merged at the accepted head, with the landing SHA
+  verified.
+
+Conformance check: the changes are test-only plus one fixture comment; no
+runtime, dependency, workflow, public API, or user-facing behaviour changes.
+
+Recovery: an unexpected gate or review finding stops the phase and is recorded;
+do not widen scope into 1.2.x work without new approval.
+
 ## Milestones and plateaus
 
 `EP-M1` through `EP-M4` are coherent historical states. `EP-M5` is coherent
 only when the final commit is reviewed, every required gate passes, and the
 branch is published with the recorded lease. The original branch remains
-recoverable through named refs until that acceptance point.
+recoverable through named refs until that acceptance point. `EP-M6` is coherent
+only when its two repairs pass all gates, hosted CI and the pre-merge row are
+clear, the ExecPlan assessment is clear for the approved revision, and the PR
+is ready or merged.
 
 No milestone adds compatibility aliases, duplicate ADRs, facade modules,
 parallel classifiers, migration wrappers, or temporary gates. The pre-1.0
@@ -864,15 +987,18 @@ statuses. `make fmt` is mutating and must run before the checking gates.
 ```bash
 set -euo pipefail
 export UV_PYTHON=python3.14
-LOG_ROOT=/tmp/prosidy-darn-rebase-1-1-3-914c00e.z0JC3r/final
+LOG_ROOT=/tmp/prosidy-darn-pr216-ledger/gates
 mkdir -p "$LOG_ROOT"
 make fmt 2>&1 | tee "$LOG_ROOT/fmt.log"
 make check-fmt 2>&1 | tee "$LOG_ROOT/check-fmt.log"
-make test 2>&1 | tee "$LOG_ROOT/test.log"
-make typecheck 2>&1 | tee "$LOG_ROOT/typecheck.log"
-make lint 2>&1 | tee "$LOG_ROOT/lint.log"
 make markdownlint 2>&1 | tee "$LOG_ROOT/markdownlint.log"
+make spelling 2>&1 | tee "$LOG_ROOT/spelling.log"
+make lint 2>&1 | tee "$LOG_ROOT/lint.log"
+make lint-rust 2>&1 | tee "$LOG_ROOT/lint-rust.log"
+make typecheck 2>&1 | tee "$LOG_ROOT/typecheck.log"
+make test 2>&1 | tee "$LOG_ROOT/test.log"
 make nixie 2>&1 | tee "$LOG_ROOT/nixie.log"
+make test-workflow-contracts 2>&1 | tee "$LOG_ROOT/workflow-contracts.log"
 git diff --check 2>&1 | tee "$LOG_ROOT/diff-check.log"
 ```
 
@@ -887,20 +1013,38 @@ For focused fixture provenance after the integrated tree is built, run:
 ```bash
 set -euo pipefail
 export UV_PYTHON=python3.14
-LOG=/tmp/prosidy-darn-rebase-1-1-3-914c00e.z0JC3r/final/fixture-pytest.log
+LOG=/tmp/prosidy-darn-pr216-ledger/gates/fixture-pytest.log
 grep -nE '^HECATE_REF\s*\?=' Makefile
 env -u HECATE_REF UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools \
   uv run pytest tests/test_import_boundary_fitness.py -v -rs 2>&1 | tee "$LOG"
 grep -F 'test_clean_tree_passes_import_boundary_check PASSED' "$LOG"
 grep -F 'test_dirty_tree_fails_import_boundary_check PASSED' "$LOG"
+grep -F 'test_missing_config_is_reported_as_a_configuration_error PASSED' "$LOG"
 if grep -F 'SKIPPED' "$LOG"; then
   printf '%s\n' 'fixture evidence contains a skip' >&2
   exit 1
 fi
 ```
 
-Expected result: the Makefile source pin is printed, both tests are `PASSED`,
-and no skip is present. This direct-pytest diagnostic is not a CI reproduction.
+Expected result: the Makefile source pin is printed, the clean, dirty, and
+missing-config tests are `PASSED`, and no skip is present. This direct-pytest
+diagnostic is not a CI reproduction.
+
+Run the CI-equivalent unpinned `ty` and the local CodeScene delta separately,
+because the repository target uses the installed `ty`:
+
+```bash
+set -euo pipefail
+export UV_PYTHON=python3.14
+env UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools \
+  uv tool run --python 3.14 --from 'ty==1.3.0' ty check \
+  2>&1 | tee /tmp/prosidy-darn-pr216-ledger/gates/ty-1.3.0.log
+cs delta d57d551 HEAD 2>&1 | tee /tmp/prosidy-darn-pr216-ledger/gates/cs-delta.log
+```
+
+Expected result: `ty==1.3.0` reports no diagnostic, and `cs delta` reports no
+new issue for the candidate. If `cs` cannot reach its licence service, record
+the delta as unverified rather than clean.
 
 Final integration audit:
 
@@ -1154,3 +1298,7 @@ instructions.
   resolutions, timeout recovery, replay mapping, target-only audit, and the
   remaining verification gaps. Final full-gate and publication evidence is
   collected in `Progress` and the PR execution record.
+- 2026-12-09: owner approved completion through merge. `EP-M6` records the
+  version-independent fixture `ty` ignore, CodeRabbit-requested helper unit
+  tests, the real missing-config exit-2 witness, the refreshed PR description,
+  and final delivery.
