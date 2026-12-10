@@ -22,6 +22,13 @@ if typ.TYPE_CHECKING:
 
 VALID_ENV_SHA = "0123456789abcdef0123456789abcdef01234567"
 PINNED_MAKEFILE_SHA = "fedcba9876543210fedcba9876543210fedcba98"
+HEX_DIGITS = frozenset("0123456789abcdef")
+NEAR_SHA_ALPHABET = "0123456789abcdefg"
+
+
+def _is_valid_environment_sha(value: str) -> bool:
+    """Return whether ``value`` is exactly 40 lowercase hexadecimal characters."""
+    return len(value) == 40 and all(character in HEX_DIGITS for character in value)
 
 
 @pytest.fixture(autouse=True)
@@ -68,6 +75,8 @@ def test_hecate_ref_prefers_a_valid_environment_sha(
         pytest.param("0123456789abcdef", id="too-short"),
         pytest.param(VALID_ENV_SHA + "0", id="too-long"),
         pytest.param(" " + VALID_ENV_SHA, id="leading-space"),
+        pytest.param("0" * 39 + "g", id="non-hex"),
+        pytest.param("0" * 39 + "G", id="uppercase-non-hex"),
         pytest.param("", id="empty"),
     ],
 )
@@ -84,13 +93,17 @@ def test_hecate_ref_falls_back_to_the_makefile_pin(
     assert boundary.hecate_ref() == PINNED_MAKEFILE_SHA
 
 
-# The function-scoped fixtures isolate the cached pin lookup per example.
+# The cached lookup is cleared inside each example; the function-scoped
+# fixtures provide the temporary Makefile and monkeypatch context.
 @given(
-    text=st.text(
-        alphabet=st.characters(
-            blacklist_categories=("Cs",),
-            blacklist_characters="\x00",
-        )
+    text=st.one_of(
+        st.text(
+            alphabet=st.characters(
+                blacklist_categories=("Cs",),
+                blacklist_characters="\x00",
+            )
+        ),
+        st.text(alphabet=NEAR_SHA_ALPHABET, min_size=40, max_size=40),
     )
 )
 @settings(
@@ -104,7 +117,7 @@ def test_hecate_ref_falls_back_for_arbitrary_non_sha_text(
     tmp_path: pathlib.Path,
 ) -> None:
     """Fall back to the Makefile pin for any text that is not a full SHA."""
-    assume(boundary.GIT_SHA_PATTERN.fullmatch(text) is None)
+    assume(not _is_valid_environment_sha(text))
     boundary.hecate_ref.cache_clear()
     makefile = _write_makefile(tmp_path / "Makefile", PINNED_MAKEFILE_SHA)
     monkeypatch.setattr(boundary, "MAKEFILE", makefile)

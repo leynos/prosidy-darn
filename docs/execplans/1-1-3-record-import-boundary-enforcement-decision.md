@@ -346,6 +346,12 @@ no production or configuration line may change.
   `tests/test_import_boundary_helpers.py`; every module is under 400 lines,
   `make lint` reports Pylint 10.00/10 with Skylos passed, and the focused
   suites pass 40 tests with Ruff and formatting clean.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-08` confirmed the split
+  and required the SHA property to use an independent invalidity specification
+  with generated near-SHA values. The test now uses a local
+  length-and-character-set oracle, generates 40-character values containing a
+  non-hex character, and keeps the named cases; the cache-reset comment is
+  corrected.
 - [ ] (2026-12-10) Publish the corrected head, clear the refreshed pre-merge
   checks, obtain the final clear assessment, and squash-merge.
 
@@ -476,6 +482,12 @@ no production or configuration line may change.
   docstring and property test, and hosted CI's Pylint C0302 required the split;
   the property test matches the repository guidance for an invariant over
   arbitrary inputs. Date: 2026-12-10.
+- D20. Make the SHA property independent of the implementation predicate. The
+  test uses its own length-and-character-set oracle and generates near-SHA
+  values instead of excluding inputs with `GIT_SHA_PATTERN`. Rationale:
+  assessment `PR216-EXECPLAN-20261210-08` showed that sharing the predicate
+  could hide a too-permissive regression; the named valid and invalid cases
+  remain. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -766,9 +778,12 @@ The finite observable contract is:
   back to the Makefile pin, and returns `None` without a valid pin;
   `require_hecate` skips with the computed reason; `violation_edges` rejects
   malformed payloads, including non-string `importer` and `imported` fields.
-- `INV-SHA-PROPERTY` (executed in `EP-M6`): for arbitrary generated text that is
-  not a 40-character lowercase hexadecimal SHA, `hecate_ref` returns the
-  Makefile pin. The named examples remain as the finite contract witnesses.
+- `INV-SHA-PROPERTY` (executed in `EP-M6`): for generated text that is not a
+  40-character lowercase hexadecimal SHA, `hecate_ref` returns the Makefile
+  pin. The test decides invalidity with an independent length-and-character-set
+  predicate and generates near-SHA values (40 characters containing a non-hex
+  character), so a too-permissive implementation pattern cannot discard the
+  failing input. The named examples remain as the finite contract witnesses.
 - `INV-DIAGNOSTIC-WITNESS` (executed): the dirty result names both module-dotted
   edges. Extra violations are allowed, so the claim is inclusion, not exact
   cardinality.
@@ -867,15 +882,17 @@ Verus would verify a mirror rather than Hecate's parser and would add a
 production bridge without additional assurance about the external tool.
 
 Kani and CrossHair are unnecessary for this finite subprocess contract.
-Hypothesis now covers the one arbitrary-input invariant: for any text that is
-not a 40-character lowercase hexadecimal SHA, `hecate_ref` falls back to the
-Makefile pin. That is a small predicate property, not a classifier model, and
-does not justify Verus, Kani, or CrossHair. A broader property suite would
-matter if the repository later owned a general import classifier or generated
-configuration transformation. Rust `rstest`, `googletest`, `pretty_assertions`,
-and `insta` do not apply because no Rust code changes. Syrupy snapshots are
-unnecessary because no output format changes; structured JSON assertions avoid
-path and diagnostic churn. No `make verus` milestone is added.
+Hypothesis now covers the one arbitrary-input invariant: for generated text
+that is not a 40-character lowercase hexadecimal SHA, `hecate_ref` falls back
+to the Makefile pin. The property uses an independent invalidity predicate and
+near-SHA generation, so the implementation's own pattern is not the oracle.
+That is a small predicate property, not a classifier model, and does not
+justify Verus, Kani, or CrossHair. A broader property suite would matter if the
+repository later owned a general import classifier or generated configuration
+transformation. Rust `rstest`, `googletest`, `pretty_assertions`, and `insta`
+do not apply because no Rust code changes. Syrupy snapshots are unnecessary
+because no output format changes; structured JSON assertions avoid path and
+diagnostic churn. No `make verus` milestone is added.
 
 ### Suggested BDD features
 
@@ -1478,3 +1495,5 @@ instructions.
 - 2026-12-10: split the shared checker helpers and unit tests out of the
   422-line fitness module, satisfying Pylint C0302 and the repository's
   400-line limit.
+- 2026-12-10: assessment `-08` confirmed the split and led to an independent
+  SHA-invalidity predicate with near-SHA generation in the property test.
