@@ -365,8 +365,34 @@ def test_import_boundary_check_maps_failures_to_harness_errors(
 def test_missing_config_is_reported_as_a_configuration_error(
     tmp_path: pathlib.Path,
 ) -> None:
-    """Exercise the pinned checker's real exit-2 path for a missing config."""
+    """Prove the real exit-2 witness names the missing config, not a uv fault."""
     _require_hecate()
 
-    with pytest.raises(pytest.fail.Exception, match="configuration or input error"):
-        _run_import_boundary_check(tmp_path / "missing-hecate.toml")
+    missing_config = tmp_path / "missing-hecate.toml"
+    with pytest.raises(pytest.fail.Exception) as excinfo:
+        _run_import_boundary_check(missing_config)
+
+    message = str(excinfo.value)
+    assert "configuration or input error" in message
+    assert str(missing_config) in message
+    assert "configuration file does not exist" in message
+
+
+def test_unrelated_exit_2_failure_lacks_the_missing_config_diagnostic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Distinguish an unrelated exit-2 error from the missing-config witness."""
+    monkeypatch.setattr(
+        MODULE,
+        "_run",
+        lambda _command: _completed_process(
+            EXIT_CONFIG_ERROR, stderr="unrelated checker failure"
+        ),
+    )
+
+    with pytest.raises(pytest.fail.Exception) as excinfo:
+        _run_import_boundary_check(CLEAN_CONFIG)
+
+    message = str(excinfo.value)
+    assert "unrelated checker failure" in message
+    assert "configuration file does not exist" not in message

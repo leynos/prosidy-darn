@@ -175,11 +175,12 @@ identified. The zero closure budgets prevent the final evidence edit from
 hiding additional implementation.
 
 `EP-M6` supersedes the closure-commit zero-scope rule for the fixture
-`ty: ignore` comment, helper unit tests in
-`tests/test_import_boundary_fitness.py`, the probe docstring, and a task-owned
-accuracy qualification in the roadmap 1.1.3 entry. The roadmap change is
-limited to the claim this task introduced. Outside this ExecPlan, no other
-tracked file may change, and no production or configuration line may change.
+`ty: ignore` comment, the dirty-fixture `model.py` docstring, helper unit tests
+in `tests/test_import_boundary_fitness.py`, the probe docstring, and a
+task-owned accuracy qualification in the roadmap 1.1.3 entry. The roadmap and
+fixture changes are limited to the claims this task introduced. Outside this
+ExecPlan, no other tracked file may change, and no production or configuration
+line may change.
 
 ## Risks
 
@@ -288,11 +289,22 @@ tracked file may change, and no production or configuration line may change.
   `not yet clear` with two accuracy findings: non-string violation fields were
   coerced rather than rejected, and the probe/roadmap skip claims overclaimed
   CI coverage. Both are repaired under D17.
+- [x] (2026-12-10) Follow-up assessment `PR216-EXECPLAN-20261210-02` confirmed
+  both repairs and required the missing-config witness to assert the checker's
+  `configuration file does not exist` diagnostic and path, plus a negative case
+  for an unrelated exit-2 error; it also required the dirty-fixture docstring
+  to stop claiming exclusion of the allowed edge. Both are repaired.
 - [x] (2026-12-10) After the D17 repairs, the focused file reports 22 passed
   with no skips and the full suite reports 50 passed in 7.25 seconds. The other
   deterministic gates remain green on the repaired candidate; the wheel target
   was pre-warmed in the same `uv run` environment as `make test` so the 900s
   harness timeout was not repeated.
+- [x] (2026-12-10) After the `-02` repairs, the focused file reports 23 passed
+  and the full suite reports 51 passed in 8.30 seconds. `make check-fmt`,
+  `make markdownlint`, `make lint`, `make typecheck`, `make nixie`,
+  `make test-workflow-contracts`, `git diff --check`, and the CI-equivalent
+  `ty==1.3.0` check are green on the candidate. Hosted CI on the prior head
+  `fa07d39` also completed every step, including Whitaker, successfully.
 - [ ] (2026-12-10) Publish the corrected head, re-request the ExecPlan
   assessment, mark ready, and squash-merge.
 
@@ -388,12 +400,17 @@ tracked file may change, and no production or configuration line may change.
   and CodeRabbit's pre-merge check correctly identified untested helper
   branches. This supersedes the closure-commit zero-scope rule for those two
   edits only; no production, dependency, or user-facing change is authorized.
-- D17. Repair the two ExecPlan-assessment accuracy findings. `_violation_edges`
+- D17. Repair the ExecPlan-assessment accuracy findings. `_violation_edges`
   now rejects non-string `importer`/`imported` fields instead of coercing them,
   and the probe docstring and roadmap 1.1.3 claim now state that tool
-  unavailability remains a visible skip. Rationale: assessment
-  `PR216-EXECPLAN-20261210-01` found both in scope; the roadmap correction is
-  limited to the claim this task introduced. Date: 2026-12-10.
+  unavailability remains a visible skip. The follow-up assessment also required
+  the missing-config witness to assert the checker's
+  `configuration file does not exist` diagnostic and path, plus a negative case
+  proving an unrelated exit-2 error lacks that diagnostic; it also required the
+  dirty-fixture docstring to stop claiming exclusion of the allowed edge.
+  Rationale: assessments `PR216-EXECPLAN-20261210-01` and
+  `PR216-EXECPLAN-20261210-02` found these in scope; the roadmap and fixture
+  corrections are limited to claims this task introduced. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -425,10 +442,14 @@ run then exposed two style findings in the new tests, which were corrected
 before the gate turned green. The ExecPlan assessment then caught two accuracy
 defects that the green gates could not: `_violation_edges` coerced non-string
 fields into text, and the roadmap/probe wording implied a skip could not occur
-after a successful probe. Strict string validation and qualified claims keep
-the implementation and its documentation within what the tests actually prove.
-The final merge status and landing SHA are recorded in `Progress` and the PR
-execution record.
+after a successful probe. The follow-up assessment then showed that the
+missing-config witness accepted the generic exit-2 mapping and that the
+dirty-fixture docstring claimed more than its inclusion assertion. The witness
+now asserts the checker's specific diagnostic and path, a negative case
+discriminates unrelated exit-2 errors, and the fixture documentation matches
+the contract. Strict validation and qualified claims keep the implementation
+and its documentation within what the tests actually prove. The final merge
+status and landing SHA are recorded in `Progress` and the PR execution record.
 
 Real-tree gate wiring remains 1.2.3. Unclassified imports, skip-policy changes,
 child-process deadlines, and fallback activation remain separately scoped
@@ -665,9 +686,12 @@ The finite observable contract is:
   yields `(1, false, V)` with both expected edges in `V`. Fresh evidence
   requires `PASSED`, not skipped, tests.
 - `INV-EXIT-2` (executed in `EP-M6`): a missing configuration file produces
-  exit 2, and `_run_import_boundary_check` fails with its configuration-error
-  message. Malformed and non-object JSON are unit-tested through a faked
-  subprocess result and remain consumer-contract checks.
+  exit 2, and `_run_import_boundary_check` fails with a message naming the
+  missing path and the checker's `configuration file does not exist`
+  diagnostic. An unrelated exit-2 result lacks that diagnostic, distinguishing
+  the real witness from the generic mapping. Malformed and non-object JSON are
+  unit-tested through a faked subprocess result and remain consumer-contract
+  checks.
 - `INV-HELPER-INPUTS` (executed in `EP-M6`): `_hecate_ref` returns an
   environment SHA only when it is 40 lowercase hex characters, otherwise falls
   back to the Makefile pin, and returns `None` without a valid pin;
@@ -734,11 +758,13 @@ below, two `PASSED` tests, no `SKIPPED`, and the resolved pin recorded.
 
 `INV-EXIT-2` and `INV-HELPER-INPUTS` use focused pytest witnesses added in
 `EP-M6`. The missing-config test invokes the real pinned checker and asserts
-the harness-failure message, so it fails for its intended reason. The
-malformed-JSON, non-object, non-string-field, exit-2-mapping, and helper-input
-cases use a faked `_run` or monkeypatched module state; they prove the consumer
-contract, not Hecate's parser. The proposed BDD scenario remains unimplemented
-and is not claimed as evidence.
+the harness-failure message names the missing path and the checker's specific
+diagnostic, so it fails for its intended reason. A faked unrelated exit-2
+result proves that the diagnostic assertion discriminates the real witness from
+the generic mapping. The malformed-JSON, non-object, non-string-field,
+exit-2-mapping, and helper-input cases use a faked `_run` or monkeypatched
+module state; they prove the consumer contract, not Hecate's parser. The
+proposed BDD scenario remains unimplemented and is not claimed as evidence.
 
 `L-FIXTURE-DISCRIMINATION` combines executed test outcomes with current
 CodeGraph import evidence and the identical-TOML Git comparison. Repeat all
@@ -1332,3 +1358,6 @@ instructions.
 - 2026-12-10: published the `EP-M6` head, cleared hosted CI and the pre-merge
   row, then repaired the two ExecPlan-assessment findings: strict string-only
   violation fields and qualified probe/roadmap skip claims.
+- 2026-12-10: follow-up assessment `-02` confirmed the first repairs and led to
+  a specific missing-config diagnostic assertion with its negative control and
+  a dirty-fixture docstring correction.
