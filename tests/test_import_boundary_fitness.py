@@ -27,6 +27,8 @@ import sys
 import typing as typ
 
 import pytest
+from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import strategies as st
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -243,6 +245,28 @@ def test_hecate_ref_falls_back_to_the_makefile_pin(
     makefile = _write_makefile(tmp_path / "Makefile", PINNED_MAKEFILE_SHA)
     monkeypatch.setattr(MODULE, "MAKEFILE", makefile)
     monkeypatch.setenv("HECATE_REF", env_value)
+
+    assert _hecate_ref() == PINNED_MAKEFILE_SHA
+
+
+# The function-scoped fixtures isolate the cached pin lookup per example.
+@given(text=st.text(alphabet=st.characters(blacklist_characters="\x00")))
+@settings(
+    max_examples=50,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+def test_hecate_ref_falls_back_for_arbitrary_non_sha_text(
+    text: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: pathlib.Path,
+) -> None:
+    """Fall back to the Makefile pin for any text that is not a full SHA."""
+    assume(GIT_SHA_PATTERN.fullmatch(text) is None)
+    _hecate_ref.cache_clear()
+    makefile = _write_makefile(tmp_path / "Makefile", PINNED_MAKEFILE_SHA)
+    monkeypatch.setattr(MODULE, "MAKEFILE", makefile)
+    monkeypatch.setenv("HECATE_REF", text)
 
     assert _hecate_ref() == PINNED_MAKEFILE_SHA
 

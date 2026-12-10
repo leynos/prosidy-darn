@@ -14,8 +14,8 @@ Branch: `1-1-3-record-import-boundary-enforcement-decision`
 
 Roadmap item: `1.1.3` in `docs/roadmap.md`.
 
-Review PR: #216, draft, targeting `main`. PR #21 is closed and marked
-superseded by #216.
+Review PR: #216, opened as a draft and marked ready on 2026-12-10, targeting
+`main`. PR #21 is closed and marked superseded by #216.
 
 Current target: `origin/main` at `d57d55153f9e035a74b29ce393de22e6e02c2194`.
 
@@ -330,8 +330,14 @@ no production or configuration line may change.
   checker implementation defect and required the exit-code documentation
   contract to bind codes 0, 1, and 2 to their meanings, and the active `EP-M6`
   scope to name the developer-docs contract test. Both are repaired.
-- [ ] (2026-12-10) Publish the corrected head, re-request the ExecPlan
-  assessment, mark ready, and squash-merge.
+- [x] (2026-12-10) Assessment `PR216-EXECPLAN-20261210-06` confirmed both `-05`
+  repairs and found no further implementation defect. Two remaining ExecPlan
+  status/scope inconsistencies are corrected. The refreshed pre-merge checks
+  then required an expanded module docstring for `tests/test_developer_docs.py`
+  and a Hypothesis property test for the environment-SHA fallback invariant;
+  both are added.
+- [ ] (2026-12-10) Publish the corrected head, clear the refreshed pre-merge
+  checks, obtain the final clear assessment, and squash-merge.
 
 ## Surprises & discoveries
 
@@ -449,6 +455,12 @@ no production or configuration line may change.
   contract test is within `EP-M6` because the owner's completion instruction
   and the assessment findings authorize repairing contracts this task
   introduced. Date: 2026-12-10.
+- D19. Answer the refreshed pre-merge findings. The developer-docs module
+  docstring now states its purpose, utility, and checked contracts, and a
+  Hypothesis property test covers the arbitrary-string environment-SHA fallback
+  invariant while the named examples remain. Rationale: CodeRabbit's refreshed
+  pre-merge checks required both; the property test matches the repository
+  guidance for an invariant over arbitrary inputs. Date: 2026-12-10.
 
 ## Outcomes & retrospective
 
@@ -735,6 +747,9 @@ The finite observable contract is:
   back to the Makefile pin, and returns `None` without a valid pin;
   `_require_hecate` skips with the computed reason; `_violation_edges` rejects
   malformed payloads, including non-string `importer` and `imported` fields.
+- `INV-SHA-PROPERTY` (executed in `EP-M6`): for arbitrary generated text that is
+  not a 40-character lowercase hexadecimal SHA, `_hecate_ref` returns the
+  Makefile pin. The named examples remain as the finite contract witnesses.
 - `INV-DIAGNOSTIC-WITNESS` (executed): the dirty result names both module-dotted
   edges. Extra violations are allowed, so the claim is inclusion, not exact
   cardinality.
@@ -831,12 +846,15 @@ Verus would verify a mirror rather than Hecate's parser and would add a
 production bridge without additional assurance about the external tool.
 
 Kani and CrossHair are unnecessary for this finite subprocess contract.
-Hypothesis or proptest would matter if the repository later owned a general
-import classifier or generated configuration transformation. Rust `rstest`,
-`googletest`, `pretty_assertions`, and `insta` do not apply because no Rust
-code changes. Syrupy snapshots are unnecessary because no output format
-changes; structured JSON assertions avoid path and diagnostic churn. No
-`make verus` milestone is added.
+Hypothesis now covers the one arbitrary-input invariant: for any text that is
+not a 40-character lowercase hexadecimal SHA, `_hecate_ref` falls back to the
+Makefile pin. That is a small predicate property, not a classifier model, and
+does not justify Verus, Kani, or CrossHair. A broader property suite would
+matter if the repository later owned a general import classifier or generated
+configuration transformation. Rust `rstest`, `googletest`, `pretty_assertions`,
+and `insta` do not apply because no Rust code changes. Syrupy snapshots are
+unnecessary because no output format changes; structured JSON assertions avoid
+path and diagnostic churn. No `make verus` milestone is added.
 
 ### Suggested BDD features
 
@@ -1047,8 +1065,9 @@ Acceptance evidence `E6`:
 - the PR is ready and squash-merged at the accepted head, with the landing SHA
   verified.
 
-Conformance check: the changes are test-only plus one fixture comment; no
-runtime, dependency, workflow, public API, or user-facing behaviour changes.
+Conformance check: the changes are test, fixture, contract-test, and
+documentation corrections; no runtime, dependency, workflow, public API, or
+user-facing behaviour changes.
 
 Recovery: an unexpected gate or review finding stops the phase and is recorded;
 do not widen scope into 1.2.x work without new approval.
@@ -1309,7 +1328,7 @@ follows `99b0bbe` and is identified through the final Git and PR evidence.
 Current delivery observations:
 
 ```plaintext
-`PR #216`: OPEN, draft, targets main
+`PR #216`: OPEN, ready for review (marked ready 2026-12-10), targets main
 PR #21: CLOSED, superseded by #216
 PR #15: MERGED historical planning PR
 PR #20: historical implementation PR
@@ -1428,3 +1447,6 @@ instructions.
 - 2026-12-10: assessment `-05` confirmed no further checker defect and led to
   binding each documented exit code to its meaning and reconciling the active
   `EP-M6` scope with the developer-docs contract test.
+- 2026-12-10: assessment `-06` confirmed the `-05` repairs; refreshed pre-merge
+  checks then led to the expanded developer-docs module docstring and the
+  Hypothesis environment-SHA property test.

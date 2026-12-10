@@ -1,4 +1,11 @@
-"""Tests for maintainer-facing documentation contracts."""
+"""Tests that maintainer-facing documentation contracts stay consistent.
+
+The suite binds the repository's ADRs, roadmap, design notes, and guides to the
+decisions and interfaces that code and contributors rely on. It checks
+canonical ADR locations, required decision commitments, roadmap closure, and
+the users' guide's pre-implementation guarantees, so documentation drift fails
+before it misleads a maintainer or contributor.
+"""
 
 from __future__ import annotations
 
