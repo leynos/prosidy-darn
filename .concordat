@@ -5,3 +5,4 @@ language:
     surfaces:
       - path: rust/Cargo.toml
       - path: rust/prosidy-darn-rs/Cargo.toml
+enrolled: true
