@@ -30,8 +30,9 @@ runs:
     - name: Build wheels
       shell: bash
       run: |
-        # pyproject.toml is the one place maturin's version is written.
-        maturin_pin="$(python -c 'import tomllib; print(next(r for r in tomllib.load(open("pyproject.toml", "rb"))["build-system"]["requires"] if r.startswith("maturin==")))')"
+        # pyproject.toml is the one place maturin's version is written. end=""
+        # keeps a Windows carriage return out of the pin.
+        maturin_pin="$(python -c 'import tomllib; print(next(r for r in tomllib.load(open("pyproject.toml", "rb"))["build-system"]["requires"] if r.startswith("maturin==")), end="")')"
         uvx \
           --with "${maturin_pin}" \
           --with 'cibuildwheel>=2.16.0,<4.0.0' \
