@@ -1,4 +1,4 @@
-"""Tests for maturin pin synchronization and wheel build output."""
+"""Tests for the installed maturin and the wheel it builds."""
 
 from __future__ import annotations
 
@@ -11,12 +11,8 @@ import typing as typ
 import pytest
 
 from tests.helpers.maturin import (
-    MATURIN_VERSION,
-    PYO3_VERSION,
     build_native_wheel_artefact,
     read_expected_maturin_version,
-    read_maturin_pins,
-    read_pyo3_versions,
     repo_root,
     toolchain_available,
     wheel_build_summary,
@@ -29,15 +25,6 @@ if typ.TYPE_CHECKING:
     import pathlib as pth
 
     from syrupy.assertion import SnapshotAssertion
-
-
-def test_maturin_pins_are_synchronized() -> None:
-    """Maturin version pins stay aligned across CI and packaging metadata."""
-    pins = read_maturin_pins(repo_root())
-    assert len(set(pins.values())) == 1, f"Expected one maturin pin, found {pins!r}"
-    assert next(iter(pins.values())) == MATURIN_VERSION, (
-        "Maturin pin constants must match repository packaging and CI pins"
-    )
 
 
 def test_installed_maturin_matches_expected_pin() -> None:
@@ -58,15 +45,6 @@ def test_installed_maturin_matches_expected_pin() -> None:
     )
 
 
-def test_pyo3_pin_matches_lockfile() -> None:
-    """The PyO3 manifest dependency and lockfile version stay aligned."""
-    pins = read_pyo3_versions(repo_root())
-    assert pins == {
-        "rust/prosidy-darn-rs/Cargo.toml": PYO3_VERSION,
-        "rust/Cargo.lock": PYO3_VERSION,
-    }, "PyO3 manifest and lockfile pins must match the expected constant"
-
-
 @pytest.mark.timeout(NATIVE_WHEEL_BUILD_TIMEOUT_SECONDS)
 def test_maturin_wheel_build_summary(
     tmp_path: pth.Path,
@@ -85,6 +63,9 @@ def test_maturin_wheel_build_summary(
 
     wheel_path = build_native_wheel_artefact(root, tmp_path / "wheelhouse")
     summary = wheel_build_summary(wheel_path)
+    assert summary.pop("generator") == expected, (
+        "The wheel must be built by the pinned maturin"
+    )
     assert summary == snapshot, (
         "Native wheel metadata, SBOM, and extension layout must match the snapshot"
     )

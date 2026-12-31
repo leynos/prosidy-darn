@@ -10,10 +10,6 @@ inputs:
   artifact-name:
     description: Name of the uploaded artefact
     required: true
-  maturin-version:
-    description: Maturin version to install for native builds
-    required: false
-    default: "1.13.3"
 runs:
   using: composite
   steps:
@@ -34,8 +30,10 @@ runs:
     - name: Build wheels
       shell: bash
       run: |
+        # pyproject.toml is the one place maturin's version is written.
+        maturin_pin="$(python -c 'import tomllib; print(next(r for r in tomllib.load(open("pyproject.toml", "rb"))["build-system"]["requires"] if r.startswith("maturin==")))')"
         uvx \
-          --with "maturin==${MATURIN_VERSION}" \
+          --with "${maturin_pin}" \
           --with 'cibuildwheel>=2.16.0,<4.0.0' \
           cibuildwheel --output-dir wheelhouse
       env:
@@ -55,7 +53,6 @@ runs:
           ./rustup-init -y --profile minimal
         CIBW_ENVIRONMENT_LINUX: 'PATH="$HOME/.cargo/bin:$PATH"'
         CIBW_SKIP: 'pp*'
-        MATURIN_VERSION: ${{ inputs.maturin-version }}
     - name: Upload wheel artefact
       uses: actions/upload-artifact@v7
       with:
