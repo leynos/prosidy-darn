@@ -202,11 +202,11 @@ usage, mutable-iteration hazards, and selected design limits.
 
 Skylos runs as the installed `df12-skylos` command from df12-python-lints,
 pinned by `DF12_GATES_SHA` and not added to the project environment; its
-`skylos` extra carries the one Skylos pin, and CI runs the shared-actions
-`df12-skylos` action. `SKYLOS` uses Python 3.14 because Skylos parses source
-with its own runtime abstract syntax tree (AST); the pin prevents phantom
-dead-code findings on syntax older runtimes cannot parse. The production roots
-live in `[tool.df12_skylos]`. Its production-only graph excludes tests (via
+`skylos` extra carries the one Skylos pin, and CI runs it through `make lint`.
+`SKYLOS` uses Python 3.14 because Skylos parses source with its own runtime
+abstract syntax tree (AST); the pin prevents phantom dead-code findings on
+syntax older runtimes cannot parse. The production roots live in
+`[tool.df12_skylos]`. Its production-only graph excludes tests (via
 `[tool.skylos] exclude`) so test-only references cannot mask a dead production
 symbol. The command disables uploads, provenance collection, and grep
 verification; it performs no cloud or Large Language Model (LLM) analysis and

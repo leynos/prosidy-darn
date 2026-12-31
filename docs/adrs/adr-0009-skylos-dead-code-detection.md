@@ -14,9 +14,11 @@ Accepted on 2026-08-21. Prosidy Darn uses a separately provisioned, blocking
 Skylos scan to detect dead production Python code in local and continuous
 integration (CI) lint gates.
 
+Amended by ADR-0010 (2026-12-31): see [Amendments](#amendments).
+
 ## Date
 
-2026-08-21.
+2026-08-21, last updated 2026-12-31.
 
 ## Context and problem statement
 
@@ -92,3 +94,13 @@ allow-list starts empty.
 - The project does not import Episodic's dead-code benchmark corpus, scorer,
   reports, or benchmark test infrastructure.
 - Updating Skylos requires deliberate pin, configuration, and gate review.
+
+## Amendments
+
+### 2026-12-31: CI route
+
+Amended by [ADR-0010](adr-0010-run-the-gates-in-ci-through-make-lint.md).
+
+CI no longer calls the shared-actions `df12-skylos` action. The job already runs
+`make lint`, which runs the gate, so the separate step only repeated it. This
+replaces the CI route named earlier in this record; the rest stands.

@@ -66,9 +66,6 @@ jobs:
       - name: Run Python lint and dead-code detection
         run: make lint
 
-      - name: Dead-code gate
-        uses: leynos/shared-actions/.github/actions/df12-skylos@c5fd4260f2c9f5477aca5107921a698f6c2f664f
-
 
       - name: Install Whitaker
         uses: leynos/shared-actions/.github/actions/install-whitaker@c5fd4260f2c9f5477aca5107921a698f6c2f664f
