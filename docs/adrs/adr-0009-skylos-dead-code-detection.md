@@ -14,6 +14,9 @@ Accepted on 2026-08-21. Prosidy Darn uses a separately provisioned, blocking
 Skylos scan to detect dead production Python code in local and continuous
 integration (CI) lint gates.
 
+Amended on 2026-12-31: see
+[the CI route addendum](#addendum-ci-route-2026-12-31).
+
 ## Date
 
 2026-08-21.
@@ -69,11 +72,12 @@ repository-local `.skylos-whitelist.lock` with `flock`, preventing concurrent
 writes from losing verified exceptions.
 
 Update, 2026-11-14: the Skylos command and its allow-list helper are now the
-installed `df12-skylos` command from df12-python-lints, run in CI through
-`make lint`. The production roots live in `[tool.df12_skylos]` and the
-exclusion in `[tool.skylos] exclude`; the allow update holds the ignored
-`.pyproject.toml.df12.lock` instead of `.skylos-whitelist.lock`, and the
-Makefile variables and contract tests described above were removed.
+installed `df12-skylos` command from df12-python-lints, run in CI through the
+shared-actions `df12-skylos` action. The production roots live in
+`[tool.df12_skylos]` and the exclusion in `[tool.skylos] exclude`; the allow
+update holds the ignored `.pyproject.toml.df12.lock` instead of
+`.skylos-whitelist.lock`, and the Makefile variables and contract tests
+described above were removed.
 
 `pyproject.toml` enables strict gate handling and contains the allow-list
 configuration. A genuine finding must be removed. Prefer a typed
@@ -91,3 +95,9 @@ allow-list starts empty.
 - The project does not import Episodic's dead-code benchmark corpus, scorer,
   reports, or benchmark test infrastructure.
 - Updating Skylos requires deliberate pin, configuration, and gate review.
+
+## Addendum: CI route (2026-12-31)
+
+CI no longer calls the shared-actions `df12-skylos` action. The job already runs
+`make lint`, which runs the gate, so the separate step only repeated it. This
+replaces the CI route named earlier in this record; the rest stands.
