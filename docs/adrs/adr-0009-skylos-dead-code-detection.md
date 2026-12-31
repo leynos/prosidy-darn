@@ -14,8 +14,7 @@ Accepted on 2026-08-21. Prosidy Darn uses a separately provisioned, blocking
 Skylos scan to detect dead production Python code in local and continuous
 integration (CI) lint gates.
 
-Amended on 2026-12-31: see
-[the CI route addendum](#addendum-ci-route-2026-12-31).
+Amended on 2026-12-31: see [Amendments](#amendments).
 
 ## Date
 
@@ -96,7 +95,9 @@ allow-list starts empty.
   reports, or benchmark test infrastructure.
 - Updating Skylos requires deliberate pin, configuration, and gate review.
 
-## Addendum: CI route (2026-12-31)
+## Amendments
+
+### 2026-12-31: CI route
 
 CI no longer calls the shared-actions `df12-skylos` action. The job already runs
 `make lint`, which runs the gate, so the separate step only repeated it. This
