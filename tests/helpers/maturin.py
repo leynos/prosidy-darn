@@ -17,6 +17,10 @@ Public functions
     Return the repository root from this helper module's location.
 ``read_expected_maturin_version``
     Read the maturin development dependency pin from ``pyproject.toml``.
+``read_build_system_requirements``
+    Read the build backend requirements from ``pyproject.toml``.
+``read_pyo3_versions``
+    Read the PyO3 version from the Rust crate manifest and lockfile.
 ``toolchain_available``
     Report whether the local process can resolve Rust and maturin build tools.
 ``build_native_wheel_artefact``
@@ -61,7 +65,9 @@ __all__ = [
     "PinSynchronizationError",
     "WheelMetadataError",
     "build_native_wheel_artefact",
+    "read_build_system_requirements",
     "read_expected_maturin_version",
+    "read_pyo3_versions",
     "repo_root",
     "toolchain_available",
     "wheel_build_summary",
@@ -110,6 +116,22 @@ def read_expected_maturin_version(root: pathlib.Path) -> str:
         message = f"Expected one maturin dev dependency pin, found {maturin_pins!r}"
         raise PinSynchronizationError(message)
     return maturin_pins[0]
+
+
+def read_build_system_requirements(root: pathlib.Path) -> list[str]:
+    """Read the build backend requirements from ``pyproject.toml``."""
+    return _read_toml(root / "pyproject.toml")["build-system"]["requires"]
+
+
+def read_pyo3_versions(root: pathlib.Path) -> dict[str, str]:
+    """Read PyO3 versions from the Rust manifest and lockfile."""
+    manifest = _read_toml(root / "rust/prosidy-darn-rs/Cargo.toml")
+    lockfile = _read_toml(root / "rust/Cargo.lock")
+    locked = next(p for p in lockfile["package"] if p["name"] == "pyo3")
+    return {
+        "rust/prosidy-darn-rs/Cargo.toml": manifest["dependencies"]["pyo3"]["version"],
+        "rust/Cargo.lock": locked["version"],
+    }
 
 
 def _maturin_module_available() -> bool:

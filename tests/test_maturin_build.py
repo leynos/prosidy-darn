@@ -12,7 +12,9 @@ import pytest
 
 from tests.helpers.maturin import (
     build_native_wheel_artefact,
+    read_build_system_requirements,
     read_expected_maturin_version,
+    read_pyo3_versions,
     repo_root,
     toolchain_available,
     wheel_build_summary,
@@ -25,6 +27,19 @@ if typ.TYPE_CHECKING:
     import pathlib as pth
 
     from syrupy.assertion import SnapshotAssertion
+
+
+def test_maturin_pins_agree() -> None:
+    """The build backend and the development dependency name one maturin."""
+    root = repo_root()
+    expected = f"maturin=={read_expected_maturin_version(root)}"
+    assert expected in read_build_system_requirements(root)
+
+
+def test_pyo3_pin_matches_lockfile() -> None:
+    """The PyO3 manifest dependency and lockfile version stay aligned."""
+    pins = read_pyo3_versions(repo_root())
+    assert len(set(pins.values())) == 1, f"PyO3 versions differ: {pins!r}"
 
 
 def test_installed_maturin_matches_expected_pin() -> None:
