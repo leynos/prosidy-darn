@@ -10,7 +10,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     "hypothesis>=6.165.10,<7.0",
-    "maturin==1.13.3",
+    "maturin==1.17.0",
     "pip==26.3.1",
     "pytest",
     "ruff==0.17.7",
@@ -338,5 +338,5 @@ module-name = "prosidy_darn._prosidy_darn_rs"
 python-source = "."
 
 [build-system]
-requires = ["maturin==1.13.3"]
+requires = ["maturin==1.17.0"]
 build-backend = "maturin"
