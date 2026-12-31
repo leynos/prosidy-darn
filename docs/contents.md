@@ -48,7 +48,7 @@
   addendum.
 - [ADR 0009: Skylos dead-code detection](adrs/adr-0009-skylos-dead-code-detection.md)
   - Preserve the accepted dead-code detection decision.
-- [ADR 0010: Gates run through `make lint`](adrs/adr-0010-gates-run-through-make-lint.md)
+- [ADR 0010](adrs/adr-0010-run-the-gates-in-ci-through-make-lint.md)
   records that CI runs the df12 gates once.
 
 ## Planning
