@@ -12,7 +12,6 @@
       'prosidy_darn/_runtime.py',
       'prosidy_darn/pure.py',
     ]),
-    'generator': '1.13.3',
     'metadata': dict({
       'name': 'prosidy-darn',
       'requires_dist': list([

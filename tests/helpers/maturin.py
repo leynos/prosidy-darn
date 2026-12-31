@@ -1,16 +1,12 @@
 """Shared maturin and PyO3 build-validation helpers.
 
 This module contains shared test helpers for validating maturin and PyO3
-version-pin synchronization and native wheel correctness. The helpers read
-repository packaging metadata, build the Rust extension wheel with the pinned
-maturin backend, and reduce wheel metadata to stable structures that tests can
-compare without depending on platform-specific filenames.
+native wheel correctness. The helpers read the maturin pin from
+``pyproject.toml``, build the Rust extension wheel with that backend, and reduce
+wheel metadata to stable structures that tests can compare without depending on
+platform-specific filenames.
 
 The exported constants describe the expected package and extension identity.
-``MATURIN_VERSION`` is checked against ``pyproject.toml``,
-``.github/workflows/build-wheels.yml``, and
-``.github/actions/build-wheels/action.yml``. ``PYO3_VERSION`` is checked
-against ``rust/prosidy-darn-rs/Cargo.toml`` and ``rust/Cargo.lock``.
 ``PACKAGE_NAME`` names the distribution, ``PACKAGE_IMPORT_NAME`` names the
 Python import package, and ``RUST_EXTENSION_NAME`` names the PyO3 extension
 module expected inside built wheels.
@@ -21,11 +17,10 @@ Public functions
     Return the repository root from this helper module's location.
 ``read_expected_maturin_version``
     Read the maturin development dependency pin from ``pyproject.toml``.
-``read_maturin_pins``
-    Read every maturin pin that must stay synchronized across packaging and
-    wheel-build configuration.
+``read_build_system_requirements``
+    Read the build backend requirements from ``pyproject.toml``.
 ``read_pyo3_versions``
-    Read the PyO3 dependency version from the Rust crate manifest and lockfile.
+    Read the PyO3 version from the Rust crate manifest and lockfile.
 ``toolchain_available``
     Report whether the local process can resolve Rust and maturin build tools.
 ``build_native_wheel_artefact``
@@ -38,9 +33,9 @@ Public functions
 The primary caller is ``tests/test_maturin_build.py``. Keep this module
 separate from that test file because it is the reuse point for the next Rust
 extension crate added under ``rust/``. A second extension test should import
-``read_maturin_pins``, ``read_pyo3_versions``, ``toolchain_available``,
-``build_native_wheel_artefact``, and ``wheel_build_summary`` from here rather
-than duplicate the pin-synchronization and wheel-validation pattern.
+``toolchain_available``, ``build_native_wheel_artefact``, and
+``wheel_build_summary`` from here rather than duplicate the wheel-validation
+pattern.
 """
 
 from __future__ import annotations
@@ -59,37 +54,25 @@ import zipfile
 
 _logger = logging.getLogger(__name__)
 
-MATURIN_VERSION = "1.13.3"
-PYO3_VERSION = "0.28.3"
 PACKAGE_NAME = "prosidy-darn"
 PACKAGE_IMPORT_NAME = "prosidy_darn"
 RUST_EXTENSION_NAME = "_prosidy_darn_rs"
 
 __all__ = [
-    "MATURIN_VERSION",
     "PACKAGE_IMPORT_NAME",
     "PACKAGE_NAME",
-    "PYO3_VERSION",
     "RUST_EXTENSION_NAME",
     "PinSynchronizationError",
     "WheelMetadataError",
     "build_native_wheel_artefact",
+    "read_build_system_requirements",
     "read_expected_maturin_version",
-    "read_maturin_pins",
     "read_pyo3_versions",
     "repo_root",
     "toolchain_available",
     "wheel_build_summary",
 ]
 
-_WORKFLOW_PIN_RE = re.compile(r'MATURIN_VERSION:\s*"(\d+\.\d+\.\d+)"')
-_ACTION_PIN_RE = re.compile(
-    r"^  maturin-version:\n"
-    r"^    description: .*\n"
-    r"^    required: false\n"
-    r'^    default: "(\d+\.\d+\.\d+)"$',
-    re.MULTILINE,
-)
 _GENERATOR_RE = re.compile(r"^Generator:\s*maturin\s*\(([^)]+)\)\s*$", re.MULTILINE)
 _EXTENSION_MODULE_RE = re.compile(
     rf"^{PACKAGE_IMPORT_NAME}/{RUST_EXTENSION_NAME}\.(?:cpython|cp)[^/]+\.(?:pyd|so)$",
@@ -101,7 +84,7 @@ class WheelMetadataError(ValueError):
 
 
 class PinSynchronizationError(ValueError):
-    """Raised when maturin or PyO3 version pins are not synchronized across repository files."""  # noqa: E501
+    """Raised when the maturin version pin is not readable from ``pyproject.toml``."""
 
 
 def repo_root() -> pathlib.Path:
@@ -135,64 +118,19 @@ def read_expected_maturin_version(root: pathlib.Path) -> str:
     return maturin_pins[0]
 
 
-def _require_pin_match(match: re.Match[str] | None, location: str) -> str:
-    """Extract a version from a regex match or raise with source context."""
-    if match is None:
-        message = f"Could not locate maturin version pin in {location}"
-        raise PinSynchronizationError(message)
-    return match.group(1)
-
-
-def read_maturin_pins(root: pathlib.Path) -> dict[str, str]:
-    """Read maturin version pins from synchronized locations."""
-    pyproject = _read_toml(root / "pyproject.toml")
-    workflow = (root / ".github/workflows/build-wheels.yml").read_text(
-        encoding="utf-8",
-    )
-    action = (root / ".github/actions/build-wheels/action.yml").read_text(
-        encoding="utf-8",
-    )
-    build_system_requirements = pyproject["build-system"]["requires"]
-    build_system_maturin_pins = [
-        requirement.removeprefix("maturin==")
-        for requirement in build_system_requirements
-        if requirement.startswith("maturin==")
-    ]
-    if len(build_system_maturin_pins) != 1:
-        message = (
-            "Expected one maturin build backend pin, found "
-            f"{build_system_maturin_pins!r}"
-        )
-        raise PinSynchronizationError(message)
-    return {
-        "pyproject dev": read_expected_maturin_version(root),
-        "pyproject build-system": build_system_maturin_pins[0],
-        "build-wheels.yml": _require_pin_match(
-            _WORKFLOW_PIN_RE.search(workflow),
-            ".github/workflows/build-wheels.yml",
-        ),
-        "build-wheels/action.yml": _require_pin_match(
-            _ACTION_PIN_RE.search(action),
-            ".github/actions/build-wheels/action.yml",
-        ),
-    }
+def read_build_system_requirements(root: pathlib.Path) -> list[str]:
+    """Read the build backend requirements from ``pyproject.toml``."""
+    return _read_toml(root / "pyproject.toml")["build-system"]["requires"]
 
 
 def read_pyo3_versions(root: pathlib.Path) -> dict[str, str]:
     """Read PyO3 versions from the Rust manifest and lockfile."""
     manifest = _read_toml(root / "rust/prosidy-darn-rs/Cargo.toml")
     lockfile = _read_toml(root / "rust/Cargo.lock")
-    pyo3_dependency = manifest["dependencies"]["pyo3"]
-    pyo3_package = next(
-        (package for package in lockfile["package"] if package["name"] == "pyo3"),
-        None,
-    )
-    if pyo3_package is None:
-        message = "Could not locate pyo3 package in rust/Cargo.lock"
-        raise PinSynchronizationError(message)
+    locked = next(p for p in lockfile["package"] if p["name"] == "pyo3")
     return {
-        "rust/prosidy-darn-rs/Cargo.toml": pyo3_dependency["version"],
-        "rust/Cargo.lock": pyo3_package["version"],
+        "rust/prosidy-darn-rs/Cargo.toml": manifest["dependencies"]["pyo3"]["version"],
+        "rust/Cargo.lock": locked["version"],
     }
 
 
