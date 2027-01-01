@@ -42,7 +42,7 @@ jobs:
       - name: Install mdtablefix
         # `make check-fmt` runs `mdtablefix --check --git`; 0.6.0 is the
         # first release with `--check` and `--git`.
-        uses: leynos/shared-actions/.github/actions/install-mdtablefix@c5fd4260f2c9f5477aca5107921a698f6c2f664f
+        uses: leynos/shared-actions/.github/actions/install-mdtablefix@1b303411d7a667fb0e0054bdc97cb19a9ccc15da
         with:
           version: "0.6.1"
 
@@ -63,19 +63,19 @@ jobs:
         run: make spelling
 
       - name: Install the YAML lint tools
-        uses: leynos/shared-actions/.github/actions/install-yaml-lint@c5fd4260f2c9f5477aca5107921a698f6c2f664f
+        uses: leynos/shared-actions/.github/actions/install-yaml-lint@1b303411d7a667fb0e0054bdc97cb19a9ccc15da
       - name: Run Python lint and dead-code detection
         run: make lint
 
 
       - name: Install Whitaker
-        uses: leynos/shared-actions/.github/actions/install-whitaker@c5fd4260f2c9f5477aca5107921a698f6c2f664f
+        uses: leynos/shared-actions/.github/actions/install-whitaker@1b303411d7a667fb0e0054bdc97cb19a9ccc15da
 
       - name: Run Rust lint
         run: make lint-rust
 
       - name: Install Merman and Nixie
-        uses: leynos/shared-actions/.github/actions/install-nixie@c5fd4260f2c9f5477aca5107921a698f6c2f664f
+        uses: leynos/shared-actions/.github/actions/install-nixie@1b303411d7a667fb0e0054bdc97cb19a9ccc15da
         with:
           nixie-version: '1.1.0'
           merman-version: '0.7.0'
@@ -99,7 +99,7 @@ jobs:
         # venv with a bare `uv venv`, which takes whatever uv finds first.
         env:
           UV_PYTHON: '3.14'
-        uses: leynos/shared-actions/.github/actions/generate-coverage@c5fd4260f2c9f5477aca5107921a698f6c2f664f
+        uses: leynos/shared-actions/.github/actions/generate-coverage@1b303411d7a667fb0e0054bdc97cb19a9ccc15da
         with:
           python-source: ./prosidy_darn
           output-path: coverage.xml
