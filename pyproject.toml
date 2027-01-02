@@ -340,3 +340,7 @@ python-source = "."
 [build-system]
 requires = ["maturin==1.17.0"]
 build-backend = "maturin"
+
+[tool.mutmut]
+source_paths = ["prosidy_darn/"]
+pytest_add_cli_args_test_selection = ["tests/"]
