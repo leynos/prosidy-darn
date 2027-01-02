@@ -340,3 +340,9 @@ python-source = "."
 [build-system]
 requires = ["maturin==1.17.0"]
 build-backend = "maturin"
+
+[tool.mutmut]
+# It snapshots the built wheel's layout, which mutmut's copy changes.
+pytest_add_cli_args = ["--deselect=tests/test_maturin_build.py::test_maturin_wheel_build_summary"]
+source_paths = ["prosidy_darn/"]
+pytest_add_cli_args_test_selection = ["tests/"]
