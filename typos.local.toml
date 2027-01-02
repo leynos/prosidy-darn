@@ -12,6 +12,9 @@ accepted = []
 
 [patterns]
 ignore = [
+  # The vendored uv_gate.py names uv's colour variables; the file is
+  # byte-for-byte canonical, so exempt those two names.
+  '\b(NO|FORCE)_COLOR\b',
   # Inline code spans, which this repository's spelling check has always
   # masked; preserved through the migration to the shared gate.
   '`[^`\n]+`',

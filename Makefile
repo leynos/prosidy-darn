@@ -2,7 +2,7 @@
 # commit, so a fix is a pin bump. `.github/cv005.toml` holds this repository's
 # only parameters.
 CV005_CONTRACTS_REF ?= 5a99aed78ce68dcebd3052b75c31e6f173162b1e
-CV005_CONTRACTS = $(UV_ENV) $(UV) tool run --python 3.13 --from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' cv005-contracts
+CV005_CONTRACTS = $(UV_GATE) tool --python 3.13 --from 'git+https://github.com/leynos/shared-actions@$(CV005_CONTRACTS_REF)\#subdirectory=packages/cv005-contracts' -- cv005-contracts
 MDLINT ?= markdownlint-cli2
 # `make fmt` and `make check-fmt` call mdtablefix directly. `--git` selects the
 # Markdown files Git tracks and `--include-untracked` adds the untracked files
@@ -15,16 +15,24 @@ MDTABLEFIX_RULES = --wrap --renumber --breaks --ellipsis --fences
 NIXIE ?= nixie
 CARGO ?= cargo
 WHITAKER ?= whitaker
+# Every uv call goes through the vendored helper, which cleans the environment,
+# uses the global uv cache, runs offline first and goes online at most once. See
+# https://github.com/leynos/shared-actions/tree/main/uv_gate for the contract.
+# Called directly: typos-config-builder at a release tag, which the spelling
+# baseline requires.
+UV_GATE ?= python3 scripts/uv_gate.py
 UV ?= uv
+# The helper finds uv on PATH, so a caller's UV=/path/to/uv is honoured by putting
+# that uv's directory first on PATH for every recipe.
+export PATH := $(if $(findstring /,$(UV)),$(patsubst %/,%,$(dir $(UV))):)$(PATH)
 RUFF_VERSION ?= 0.15.12
 TYPOS_CONFIG_BUILDER_VERSION ?= v0.1.3
-TYPOS_CONFIG_BUILDER = $(UV_ENV) $(UV) tool run --python 3.14 --from \
+TYPOS_CONFIG_BUILDER = $(UV) tool run --python 3.14 --from \
 	"git+https://github.com/leynos/typos-config-builder.git@$(TYPOS_CONFIG_BUILDER_VERSION)" \
 	typos-config-builder
-RUFF = $(UV_ENV) uv tool run --from ruff==$(RUFF_VERSION) ruff
+RUFF = $(UV_GATE) tool --from ruff==$(RUFF_VERSION) -- ruff
 TOOLS = ty $(MDLINT) uv
 VENV_TOOLS = pytest
-UV_ENV = UV_CACHE_DIR=.uv-cache UV_TOOL_DIR=.uv-tools
 PYLINT_PYTHON ?= pypy@3.12
 PYLINT_VERSION ?= 4.0.9
 PYLINT_PACKAGE_TARGETS ?= prosidy_darn
@@ -33,14 +41,13 @@ PYLINT_TEST_TARGETS ?= tests
 # expands with the repository instead of silently checking only package code.
 PYLINT_EXTRA_TARGETS ?=
 PYLINT_TARGETS ?= $(PYLINT_PACKAGE_TARGETS) $(PYLINT_TEST_TARGETS) $(PYLINT_EXTRA_TARGETS)
-PYLINT = $(UV_ENV) uv tool run --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' pylint
+PYLINT = $(UV_GATE) tool --managed-python --python $(PYLINT_PYTHON) --from 'pylint==$(PYLINT_VERSION)' -- pylint
 # The dead-code gate is the installed df12-skylos command; its `skylos` extra
 # carries the one Skylos pin. Skylos parses source with its own runtime AST, so
 # the tool environment runs Python 3.14.
 DF12_GATES_SHA ?= 56ad71721c3f1f2164ec84b69150582488f1a927
 DF12_GATES = git+https://github.com/leynos/df12-python-lints.git@$(DF12_GATES_SHA)
-SKYLOS = $(UV_ENV) $(UV) tool run --python 3.14 --from \
-	'df12-python-lints[skylos] @ $(DF12_GATES)' df12-skylos
+SKYLOS = $(UV_GATE) tool --python 3.14 --from 'df12-python-lints[skylos] @ $(DF12_GATES)' -- df12-skylos
 # hecate is the import-boundary fitness checker (ADR-0004). It is git-ref-only:
 # the PyPI name "hecate" is an unrelated project, so never `uv add hecate` or
 # reference it by bare name. Resolve the pin with:
@@ -50,24 +57,22 @@ SKYLOS = $(UV_ENV) $(UV) tool run --python 3.14 --from \
 # the real tree is roadmap task 1.2.3; here the pin only powers the fixture test.
 HECATE_REF ?= 46f8c8798e7a80a3a1ab5a13c2a000a4423ffc12
 HECATE_SPEC = git+https://github.com/leynos/hecate.git@$(HECATE_REF)
-HECATE = $(UV_ENV) $(UV) tool run --python 3.14 --from '$(HECATE_SPEC)' hecate
+HECATE = $(UV_GATE) tool --python 3.14 --from '$(HECATE_SPEC)' -- hecate
 
-.PHONY: help all clean build build-release lint lint-clippy lint-rust fmt check-fmt \
+.PHONY: prepare help all clean build build-release lint lint-clippy lint-rust fmt check-fmt \
         markdownlint nixie spelling skylos skylos-allow test typecheck test-workflow-contracts $(TOOLS) $(VENV_TOOLS)
+
+prepare: ## Install the locked development environment, offline first
+	$(UV_GATE) prepare --group dev
 
 .DEFAULT_GOAL := all
 
 all: build check-fmt lint typecheck test spelling test-workflow-contracts
 
-.venv: pyproject.toml
-	$(UV_ENV) uv venv --clear
-
-build: uv .venv ## Build virtual-env and install deps
-	$(UV_ENV) uv sync --group dev
+build: uv prepare ## Build virtual-env and install deps
 
 build-release: build ## Build artefacts (sdist & wheel)
-	$(UV_ENV) uv run maturin build --release --sdist --out dist \
-	  --manifest-path rust/prosidy-darn-rs/Cargo.toml
+	$(UV_GATE) run -- maturin build --release --sdist --out dist --manifest-path rust/prosidy-darn-rs/Cargo.toml
 
 clean: ## Remove build artefacts
 	rm -rf build dist *.egg-info \
@@ -83,7 +88,7 @@ define ensure_tool
 endef
 
 define ensure_tool_venv
-	@$(UV_ENV) uv run which $(1) >/dev/null 2>&1 || { \
+	@$(UV_GATE) run -- which $(1) >/dev/null 2>&1 || { \
 	  printf "Error: '%s' is required in the virtualenv, but is not installed\n" "$(1)" >&2; \
 	  exit 1; \
 	}
@@ -97,7 +102,7 @@ endif
 
 ifneq ($(strip $(VENV_TOOLS)),)
 .PHONY: $(VENV_TOOLS)
-$(VENV_TOOLS): ## Verify required CLI tools in venv
+$(VENV_TOOLS): prepare ## Verify required CLI tools in venv
 	$(call ensure_tool_venv,$@)
 endif
 
@@ -137,12 +142,12 @@ typecheck: build ty ## Run typechecking
 
 # Interrogate scans each target recursively, subject to its default exclusions.
 INTERROGATE_VERSION ?= 1.7.0
-INTERROGATE_TARGETS ?= prosidy_darn tests
+INTERROGATE_TARGETS ?= prosidy_darn tests scripts
 # Level 2 prints a MISSED row per undocumented definition, which the
 # `interrogate` recipe below looks for: the rounded percentage alone can pass a
 # lone gap.
 INTERROGATE_FLAGS ?= -vv --fail-under 100
-INTERROGATE ?= $(UV_ENV) $(UV) tool run --python 3.13 --from 'interrogate==$(INTERROGATE_VERSION)' interrogate
+INTERROGATE ?= $(UV_GATE) tool --python 3.13 --from 'interrogate==$(INTERROGATE_VERSION)' -- interrogate
 
 # Interrogate rounds its percentage to one decimal, so `--fail-under 100` alone
 # can pass a lone gap in a large repository. This recipe also fails when `grep`
@@ -181,7 +186,7 @@ nixie: ## Validate Mermaid diagrams
 # pinned spec and run the checker out-of-process.
 test: export HECATE_REF := $(HECATE_REF)
 test: build uv $(VENV_TOOLS) ## Run tests
-	$(UV_ENV) uv run pytest -v -n auto
+	$(UV_GATE) run -- pytest -v -n auto
 
 test-workflow-contracts: ## Check the CV-005 CodeScene workflow contracts
 	$(CV005_CONTRACTS) check --repository .
